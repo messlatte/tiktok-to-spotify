@@ -43,7 +43,7 @@
   "selected": "{count} Songs zum Hinzufügen (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate}).",
   "nothing_to_add": "Nichts hinzuzufügen.",
   "created": "Playlist „{name}“ angelegt. Wer den Link hat, kann sie öffnen; ganz privat wird sie in Spotify über ⋯ (Mehr Optionen) → „Auf privat umstellen“.",
-  "created_public": "Spotify zeigt sie außerdem in deinem Profil, obwohl das Tool das nicht verlangt hat. Ausblenden: in Spotify ⋯ (Mehr Optionen) → „Auf privat umstellen“.",
+  "created_public": "Spotify zeigt sie außerdem in deinem Profil, obwohl das Tool darum gebeten hat, sie dort nicht zu zeigen. Ausblenden: in Spotify ⋯ (Mehr Optionen) → „Auf privat umstellen“.",
   "not_logged_in_dry": "Noch nicht bei Spotify angemeldet: Der Probelauf kann die Playlist und ihren Inhalt nicht prüfen.",
   "playlist_missing_dry": "Die Playlist „{name}“ gibt es noch nicht; sie wird angelegt, wenn du die Songs hinzufügst.",
   "earlier_removed": "  „{title}“: früher hinzugefügt, aber nicht mehr in der Playlist (von dir entfernt?). Wird nicht wieder hinzugefügt.",
@@ -56,7 +56,7 @@
   "summary_removed": ", früher hinzugefügt und aus der Playlist entfernt {count}",
   "summary_rejected": ", von Spotify abgelehnt {count}",
   "summary_held": ", wegen --max zurückgestellt {count}",
-  "next_step": "Zum Hinzufügen: {command} add --apply   (erst einen einzelnen Song testen: --apply --max 1)",
+  "next_step": "Zum Hinzufügen: {command} add --apply{flags}",
   "args_unknown": "Unbekannte Argumente: {args}",
   "args_max": "--max braucht eine ganze Zahl ab 1, zum Beispiel --max 1.",
   "args_lang": "--lang kennt en oder de.",
@@ -68,5 +68,6 @@
   "help_login": "nur bei Spotify anmelden",
   "help_max": "höchstens N Songs hinzufügen (ab 1)",
   "help_playlist": "Name der Playlist (Standard: „{name}“)",
-  "help_lang": "Sprache der Meldungen (en oder de)"
+  "help_lang": "Sprache der Meldungen (en oder de)",
+  "next_step_single": "   (erst einen einzelnen Song testen: zusätzlich --max 1)"
 }

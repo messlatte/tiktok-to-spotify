@@ -61,7 +61,7 @@ class RealCasesTest(LanguageTestCase):
             e = self.classify_sound(mid)
             self.assertEqual(e["category"], "check", mid)
             self.assertEqual(e["reason"]["code"], "upload_mapped")
-            self.assertIn("upload", reason_text(e))
+            self.assertIn("Uploaded by a TikTok user", reason_text(e))
             self.assertTrue(e["candidate"]["spotify_id"])
 
     def test_user_uploads_without_mapping_are_unknown(self):

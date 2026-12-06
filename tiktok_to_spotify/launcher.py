@@ -100,8 +100,10 @@ def stop(port: int = PORT, wait: float = 10.0):
         pid = int(pid_file.read_text(encoding="ascii").strip())
     except (OSError, ValueError):
         return 1, t("launcher.stop_no_pid", port=port, pidfile=pid_file)
+    if reported == 0:  # an older version of the server that names no pid: never guess
+        return 1, t("launcher.stop_old_server", port=port)
     if reported != pid:
-        return 1, t("launcher.stop_other_server", port=port, pid=reported or "?", pidfile=pid_file)
+        return 1, t("launcher.stop_other_server", port=port, pid=reported, pidfile=pid_file)
     try:
         os.kill(pid, signal.SIGTERM)
     except OSError:

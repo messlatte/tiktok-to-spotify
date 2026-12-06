@@ -101,6 +101,7 @@ class ServerTest(unittest.TestCase):
     def test_more_400s(self):
         self.assertEqual(self.post({"music_id": "abc", "action": "skip"})[0], 400)
         self.assertEqual(self.post({"music_id": "123\n", "action": "skip"})[0], 400)  # fullmatch, not "$"
+        self.assertEqual(self.post({"music_id": "\u0661\u0662\u0663", "action": "skip"})[0], 400)  # Arabic-Indic digits
         self.assertNotIn("123\n", json.loads(self.get("/api/decisions")[1]))
         self.assertEqual(self.post({"action": "skip"})[0], 400)
         self.assertEqual(self.post({"music_id": "1", "action": "add", "spotify_id": "short"})[0], 400)

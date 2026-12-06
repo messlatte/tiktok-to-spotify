@@ -2,7 +2,7 @@
   "default_playlist_name": "TikTok favorites",
   "playlist_description": "Songs from my TikTok favorites (tiktok-to-spotify)",
   "error": "Error: {message}",
-  "cancelled": "Cancelled (Ctrl+C).",
+  "cancelled": "Canceled (Ctrl+C).",
   "skipped_invalid_id": "Skipped: “{title}” has no valid Spotify track ID (22 characters from A–Z, a–z, 0–9).",
   "client_id_missing": "SPOTIFY_CLIENT_ID is missing. Run `{command} setup`, or put the Client ID of your Spotify app into .env (see .env.example).",
   "login_foreign_ignored": {
@@ -56,7 +56,7 @@
   "summary_removed": ", added before and removed from the playlist {count}",
   "summary_rejected": ", rejected by Spotify {count}",
   "summary_held": ", held back by --max {count}",
-  "next_step": "To add them: {command} add --apply   (to try a single song first: --apply --max 1)",
+  "next_step": "To add them: {command} add --apply{flags}",
   "args_unknown": "Unknown arguments: {args}",
   "args_max": "--max needs a whole number from 1 up, for example --max 1.",
   "args_lang": "--lang takes en or de.",
@@ -68,5 +68,6 @@
   "help_login": "only log in to Spotify",
   "help_max": "add at most N songs (from 1 up)",
   "help_playlist": "name of the playlist (default: “{name}”)",
-  "help_lang": "language of the messages (en or de)"
+  "help_lang": "language of the messages (en or de)",
+  "next_step_single": "   (to try a single song first, add --max 1)"
 }

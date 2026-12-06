@@ -153,11 +153,46 @@ class LauncherTest(unittest.TestCase):
         (self.data / "review-server.pid").write_text(str(bystander.pid), encoding="ascii")
         code, message = launcher.stop(port)
         self.assertEqual(code, 1)
-        self.assertIn(f"(pid {p.pid}) belongs to another data folder", message)
+        self.assertIn("was probably started from another copy of this tool, so it wasn't stopped", message)
         time.sleep(0.3)
         self.assertIsNone(bystander.poll(), "the process named in the pid file was killed")
         self.assertIsNone(p.poll(), "the server was killed although the pid file does not name it")
         self.assertTrue(launcher.is_running(port))
+
+    def test_stop_against_an_older_server_without_pid_header_kills_nothing(self):
+        # finding 2.6: a server that answers like ours but names no pid gets its own message
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        class Old(BaseHTTPRequestHandler):
+            server_version = launcher.SERVER_NAME + "/0.9"
+            sys_version = ""
+
+            def do_GET(self):
+                body = b"{}"
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        httpd = ThreadingHTTPServer(("127.0.0.1", 0), Old)
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        self.addCleanup(httpd.server_close)
+        self.addCleanup(httpd.shutdown)
+        port = httpd.server_address[1]
+        self.assertEqual(launcher.server_pid(port), 0)
+        bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.processes.append(bystander)
+        (self.data / "review-server.pid").write_text(str(bystander.pid), encoding="ascii")
+        code, message = launcher.stop(port)
+        self.assertEqual(code, 1)
+        self.assertIn("from an older version of this tool", message)
+        time.sleep(0.3)
+        self.assertIsNone(bystander.poll(), "the process named in the pid file was killed")
 
     def test_stop_without_pid_file_says_so(self):
         port = free_port()

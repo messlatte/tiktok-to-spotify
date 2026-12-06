@@ -8,5 +8,6 @@
   "stop_no_pid": "A review server answers on port {port}, but there is no pid file ({pidfile}), so it can't be stopped from here. It stops when you restart the computer.",
   "stop_done": "Stopped the review server (pid {pid}).",
   "stop_failed": "The review server (pid {pid}) still answers on port {port}.",
-  "stop_other_server": "The review server on port {port} (pid {pid}) belongs to another data folder (the pid in {pidfile} doesn't match), so it was not stopped."
+  "stop_other_server": "The review server on port {port} was probably started from another copy of this tool, so it wasn't stopped. Run `{command} review --stop` in that copy, or restart the computer.",
+  "stop_old_server": "A review server from an older version of this tool answers on port {port}. It doesn't say which process it is, so it can't be stopped from here. It stops when you restart the computer."
 }

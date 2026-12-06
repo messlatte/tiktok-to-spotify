@@ -7,7 +7,7 @@ Spotify for the title and take the first hit, which is often a different recordi
 the sped-up one, or a remix of the original.
 
 This tool adds a song by itself only when everything points to the same recording: it is an official TikTok sound
-that TikTok links to a Spotify track, the titles match including the version, and at least one artist is the same.
+(a song from TikTok's music library) that TikTok links to a Spotify track, the titles match including the version, and at least one artist is the same.
 For every other sound you listen to the TikTok clip next to the Spotify suggestion on a local page and decide.
 Nothing goes into your playlist until you have seen the list and said yes.
 
@@ -91,10 +91,11 @@ the Client ID (the tool checks that it has the right form) and a test login that
 ```
 
 First you get a dry run that shows which songs would go into which playlist. Nothing is written until you answer
-yes. Songs that are already in the playlist, or that an earlier run added, are not added again.
+yes. Songs that are already in the playlist are not added again, and neither are songs an earlier run added to
+it that you have removed since.
 
-The playlist is called "TikTok favorites". Use `--playlist "Name"` for another one. After that the tool keeps adding
-to the playlist it used last, even if you rename it in Spotify.
+The playlist is called "TikTok favorites". Use `--playlist "Name"` for another one. Without `--playlist`, the tool
+keeps adding to the playlist it used last, even if you renamed it in Spotify.
 
 The tool asks Spotify to keep the new playlist off your profile. Apps can't create a fully private playlist, though:
 anyone with the link can open it. To change that, open the playlist in Spotify and choose "Make private". If Spotify

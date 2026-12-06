@@ -13,8 +13,8 @@ Which songs (data/classification.json + data/decisions.json; per music_id the ne
 - check / unknown: only on "add" (spotify_id from the decision, else the candidate's).
 - unavailable: never.
 - "reset" means: no decision.
-What the tool once added successfully is kept in data/added.json and never added again, even if you remove the song
-from the playlist later.
+What the tool once added successfully is kept in data/added.json together with the playlist it went into. It is never
+added to that playlist again, even if you remove the song there later; a different playlist (--playlist) gets it.
 
 Spotify Web API (2026, after the February migration): GET/POST /me/playlists, GET/POST /playlists/{id}/items.
 Login: OAuth authorization code with PKCE, no client secret. SPOTIFY_CLIENT_ID comes from the environment or .env.
@@ -30,6 +30,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import sys
 import time
 import urllib.error
@@ -275,6 +276,10 @@ class Spotify:
         self.log_file = self.data / "spotify-log.jsonl"
         self.playlist_name = playlist_name or default_playlist_name()
         self.name_given = bool(playlist_name)
+        if not self.name_given:  # without --playlist the playlist used last is the target: name it everywhere
+            stored_name = self._stored_record().get("name")
+            if isinstance(stored_name, str) and stored_name.strip():
+                self.playlist_name = stored_name
         self.new_is_public = False
         self.token = read_json(self.token_file)
 
@@ -422,15 +427,30 @@ class Spotify:
                                status=status)
 
     # -- playlist
+    def _stored_record(self):
+        try:
+            record = read_json(self.data / "playlist.json")
+        except (ValueError, OSError):
+            record = None
+        return record if isinstance(record, dict) else {}
+
+    def stored_playlist_id(self):
+        """The id in playlist.json if this run targets it: without --playlist, or when --playlist names it."""
+        record = self._stored_record()
+        pid = record.get("id")
+        if isinstance(pid, str) and pid and (not self.name_given or record.get("name") == self.playlist_name):
+            return pid
+        return None
+
     def find_playlist(self):
         """Looks for the playlist (stored id, else name + own owner) in GET /me/playlists, page by page.
 
         The stored id (playlist.json) counts only when no name was asked for, or the asked-for name is the stored
         one: `--playlist Other` must never write into the playlist of an earlier run. Without --playlist the stored
         playlist wins even if its name differs (renamed in Spotify, or the default name of the other language), and
-        playlist_name takes its real name so the question and the summary name the playlist that gets written."""
-        record = read_json(self.data / "playlist.json") or {}
-        stored = record.get("id") if (not self.name_given or record.get("name") == self.playlist_name) else None
+        playlist_name takes its real name so the question and the summary name the playlist that gets written. With
+        --playlist the stored playlist also has to still carry that name in Spotify."""
+        stored = self.stored_playlist_id()
         by_name, offset = [], 0
         while True:
             page = self.request("GET", "/me/playlists", {"limit": PAGE_PLAYLISTS, "offset": offset}) or {}
@@ -438,7 +458,8 @@ class Spotify:
             for p in items:
                 if not isinstance(p, dict):
                     continue
-                if stored and p.get("id") == stored and not p.get("collaborative"):
+                if (stored and p.get("id") == stored and not p.get("collaborative")
+                        and (not self.name_given or p.get("name") == self.playlist_name)):
                     if not self.name_given and isinstance(p.get("name"), str) and p["name"]:
                         self.playlist_name = p["name"]
                     return stored
@@ -535,8 +556,27 @@ def _show(tracks):
         print(f"  {x['title']} → {x['spotify_id']}")
 
 
+def added_to(added, spotify_id, playlist_id):
+    """True if an earlier run added the song to this playlist. Entries without "playlists" (written before the
+    playlist was recorded) count for every playlist; with playlist_id None only those count."""
+    entry = added.get(spotify_id)
+    if entry is None:
+        return False
+    lists = entry.get("playlists") if isinstance(entry, dict) else None
+    if not isinstance(lists, list):
+        return True
+    return playlist_id is not None and playlist_id in lists
+
+
+def _shell_arg(text):
+    """An argument the way the user types it in the shell the command line names (cmd/PowerShell or sh)."""
+    if COMMAND.endswith(".cmd"):
+        return '"' + text.replace('"', '\\"') + '"'
+    return shlex.quote(text)
+
+
 def read_added(data):
-    """data/added.json: {spotify_id: {"time", "music_id"}}. Missing file: empty. Broken: stop, because without it
+    """data/added.json: {spotify_id: {"time", "music_id", "playlists": [ids]}}. Missing file: empty. Broken: stop, because without it
     something you removed would be added again."""
     path = Path(data) / "added.json"
     try:
@@ -579,22 +619,24 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         playlist_id = sp.find_playlist()
         if playlist_id:
             present_ids = sp.existing_ids(playlist_id)
-        elif apply and any(x["spotify_id"] not in added for x in tracks):  # never create an empty playlist
+        elif apply and any(not added_to(added, x["spotify_id"], None) for x in tracks):  # never an empty playlist
             playlist_id = sp.create_playlist()
             print(t("spotify.created", name=sp.playlist_name))
             if sp.new_is_public:
                 print(t("spotify.created_public"))
         checked = True
-        if playlist_id:
+        if playlist_id and apply:  # a dry run (also one with --playlist) never changes the target of the next run
             write_json_atomic(data / "playlist.json", {"id": playlist_id, "name": sp.playlist_name})
     else:
         print(t("spotify.not_logged_in_dry"))
     if not apply and sp.logged_in() and not playlist_id:
         print(t("spotify.playlist_missing_dry", name=sp.playlist_name))
 
+    # the playlist the songs go to, as far as known (not logged in: the stored one)
+    target = playlist_id if checked else sp.stored_playlist_id()
     present = [x for x in tracks if x["spotify_id"] in present_ids]
-    earlier = [x for x in tracks if x["spotify_id"] not in present_ids and x["spotify_id"] in added]
-    new = [x for x in tracks if x["spotify_id"] not in present_ids and x["spotify_id"] not in added]
+    earlier = [x for x in tracks if x["spotify_id"] not in present_ids and added_to(added, x["spotify_id"], target)]
+    new = [x for x in tracks if x["spotify_id"] not in present_ids and not added_to(added, x["spotify_id"], target)]
     for x in earlier:
         print(t("spotify.earlier_removed" if checked else "spotify.earlier_unchecked", title=x["title"]))
     held = 0
@@ -610,7 +652,11 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         def remember(part):
             now = time.strftime("%Y-%m-%dT%H:%M:%S%z")
             for x in part:
-                added[x["spotify_id"]] = {"time": now, "music_id": x["music_id"]}
+                entry = added.get(x["spotify_id"])
+                lists = entry.get("playlists") if isinstance(entry, dict) else None
+                lists = [p for p in lists if isinstance(p, str)] if isinstance(lists, list) else []
+                added[x["spotify_id"]] = {"time": now, "music_id": x["music_id"],
+                                          "playlists": sorted(set(lists) | {playlist_id})}
             write_json_atomic(data / "added.json", added)
         added_now, rejected = sp.add_tracks(playlist_id, new, on_success=remember)
     for x in rejected:
@@ -626,8 +672,10 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         print(t("spotify.summary", added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
     if summary is not None:
         summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in()})
-    if not apply and hint:
-        print(t("spotify.next_step", command=COMMAND))
+    if not apply and hint:  # the command to copy keeps --playlist and --max, or it would write somewhere else
+        flags = (f" --playlist {_shell_arg(sp.playlist_name)}" if sp.name_given else "")
+        flags += f" --max {maximum}" if maximum is not None else ""
+        print(t("spotify.next_step", flags=flags) + ("" if maximum is not None else t("spotify.next_step_single")))
     return 0
 
 

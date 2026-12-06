@@ -15,7 +15,7 @@
   "exact_added_title": "Added to Spotify (exact match)",
   "exact_added_text": "Official sound, same title including version, same artist. All of them are in your playlist. If one is wrong, remove it there; the tool will not add it again.",
   "exact_auto_title": "Will be added automatically (exact match)",
-  "exact_auto_text": "Official sound, same title including version, same artist. Use “Not this one” to take a song out.",
+  "exact_auto_text": "Official sound, same title including version, at least one artist the same. Use “Not this one” to take a song out.",
   "exact_in_playlist": "In the playlist",
   "show_all": "Show all {count}",
   "none": "None.",

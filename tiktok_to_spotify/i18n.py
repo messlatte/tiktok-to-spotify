@@ -20,7 +20,8 @@ from pathlib import Path
 LANGUAGES = ("en", "de")
 DEFAULT = "en"
 # How the user starts the tool from the repository folder (README: Install). Texts that name a command use {command}.
-COMMAND = ".\\tiktok-to-spotify.cmd" if os.name == "nt" else "./tiktok-to-spotify"
+# Git Bash and MSYS on Windows set MSYSTEM: there the sh starter works, and the shell would eat a backslash.
+COMMAND = ".\\tiktok-to-spotify.cmd" if os.name == "nt" and not os.environ.get("MSYSTEM") else "./tiktok-to-spotify"
 LOCALES = Path(__file__).resolve().parent / "locales"
 
 _catalogs = {}

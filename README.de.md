@@ -3,12 +3,12 @@
 [English](README.md)
 
 Du hast auf TikTok Hunderte Sounds gespeichert und willst die Songs dahinter in einer Spotify-Playlist haben. Die
-meisten Tools suchen dafür den Titel auf Spotify und nehmen den ersten Treffer. So landet oft die langsame Fassung in
+meisten Tools suchen dafür den Titel auf Spotify und nehmen den ersten Treffer. So landet oft die langsame Version in
 der Playlist, obwohl du die schnelle gespeichert hast, oder ein Remix des Originals.
 
 Dieses Tool fügt einen Song nur dann selbst hinzu, wenn alles auf dieselbe Aufnahme hindeutet: Es ist ein offizieller
-TikTok-Sound, den TikTok mit einem Spotify-Titel verknüpft, die Titel stimmen samt Fassung überein, und mindestens ein
-Interpret ist derselbe. Über alle anderen Sounds entscheidest du auf einer Seite, die auf deinem Rechner läuft. Dort
+TikTok-Sound (ein Song aus TikToks Musikbibliothek), den TikTok mit einem Spotify-Song verknüpft, die Titel stimmen
+samt Version überein, und mindestens ein Künstler ist derselbe. Über alle anderen Sounds entscheidest du auf einer Seite, die auf deinem Rechner läuft. Dort
 hörst du den TikTok-Ausschnitt neben dem Spotify-Vorschlag. In deine Playlist kommt erst etwas, wenn du die Liste
 gesehen und zugestimmt hast.
 
@@ -20,9 +20,9 @@ mit automatisierter Software von der Plattform zu holen, die TikTok nicht freige
 EWR-Fassung vom Juli 2026; in anderen Regionen kann die Nummer anders sein). Wenn du das Tool benutzt, verstößt du
 gegen diese Regel, und TikTok könnte deine IP-Adresse eine Zeit lang sperren. Das Risiko trägst du selbst.
 
-Das Tool liest außerdem die öffentliche Spotify-Seite jedes vorgeschlagenen Titels, eine Seite pro Sekunde. Spotifys
-Nutzerrichtlinien verbieten Crawling und Scraping, also das automatische Sammeln von Informationen. Auch dieser Teil
-verstößt also gegen eine Regel.
+Das Tool liest außerdem die öffentliche Spotify-Seite jedes vorgeschlagenen Songs, eine Seite pro Sekunde. Spotifys
+Nutzerrichtlinien verbieten Crawling und Scraping, also das automatische Sammeln von Informationen. Damit verstößt
+auch dieser Teil gegen eine Regel.
 
 Das Tool meldet sich nicht bei TikTok an, benutzt keine Cookies von dir, verbirgt nicht, dass es ein Browser ohne
 Fenster ist, und löst keine Captchas. Zeigt TikTok ein Captcha, hält der Lauf an. Starte ihn ein paar Stunden später
@@ -97,11 +97,11 @@ die die ganze Einrichtung prüft.
 ```
 
 Zuerst zeigt dir ein Probelauf, welche Songs in welche Playlist kämen. Geschrieben wird erst, wenn du mit Ja
-antwortest. Songs, die schon in der Playlist stehen oder die ein früherer Lauf hinzugefügt hat, kommen nicht noch
-einmal hinein.
+antwortest. Songs, die schon in der Playlist stehen, kommen nicht noch einmal hinein. Das gilt auch für Songs, die
+ein früherer Lauf hinzugefügt hat und die du seitdem dort entfernt hast.
 
-Die Playlist heißt „TikTok Favoriten“. Mit `--playlist "Name"` nimmst du eine andere. Danach fügt das Tool die Songs
-weiter zu der Playlist hinzu, die es zuletzt benutzt hat, auch wenn du sie in Spotify umbenennst.
+Die Playlist heißt „TikTok Favoriten“. Mit `--playlist "Name"` nimmst du eine andere. Ohne `--playlist` fügt das Tool
+weiter zu der Playlist hinzu, die es zuletzt benutzt hat, auch wenn du sie in Spotify umbenannt hast.
 
 Das Tool bittet Spotify, die neue Playlist nicht in deinem Profil zu zeigen. Ganz privat können Apps eine Playlist
 aber nicht anlegen: Wer den Link hat, kann sie öffnen. Willst du das ändern, öffne die Playlist in Spotify und wähl
@@ -142,7 +142,7 @@ Die Client-ID deiner Spotify-App steht in `.env`, auch diese Datei ignoriert Git
 deshalb gibt es kein Client Secret, das du geheim halten müsstest.
 
 Das Tool verbindet sich mit tiktok.com und den Medienservern von TikTok (immer eine Sound-Seite mit Ausschnitt und
-Cover nach der anderen), mit open.spotify.com (die vorgeschlagenen Titel) und mit der Anmeldung und der Web API von
+Cover nach der anderen), mit open.spotify.com (die vorgeschlagenen Songs) und mit der Anmeldung und der Web API von
 Spotify (deine Playlist). Die Auswahlseite lädt den Spotify-Player erst, wenn du darauf klickst.
 
 ## Tests

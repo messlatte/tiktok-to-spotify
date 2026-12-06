@@ -8,7 +8,8 @@ import { fileURLToPath } from "node:url";
 
 export const LANGUAGES = ["en", "de"];
 // How the user starts the tool from the repository folder (README: Install); texts use {command}.
-export const COMMAND = process.platform === "win32" ? ".\\tiktok-to-spotify.cmd" : "./tiktok-to-spotify";
+// Git Bash and MSYS on Windows set MSYSTEM: there the sh starter works, and the shell would eat a backslash.
+export const COMMAND = process.platform === "win32" && !process.env.MSYSTEM ? ".\\tiktok-to-spotify.cmd" : "./tiktok-to-spotify";
 const LOCALES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "tiktok_to_spotify", "locales");
 const catalogs = {};
 

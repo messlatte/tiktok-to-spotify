@@ -255,9 +255,11 @@ def cmd_status(args, out=print):
     decided = sum(1 for v in decisions.values() if isinstance(v, dict) and v.get("action") in ("add", "skip"))
     out(t("cli.status_decided", count=decided, total=c["check"] + c["unknown"]))
     added = read_json(data / "added.json", {}) or {}
-    playlist = (read_json(data / "playlist.json", {}) or {}).get("name")
-    if added:
-        out(t("cli.status_added", count=len(added), playlist=playlist or spotify_add.default_playlist_name()))
+    record = read_json(data / "playlist.json", {}) or {}
+    record = record if isinstance(record, dict) else {}
+    count = sum(1 for sid in added if spotify_add.added_to(added, sid, record.get("id")))
+    if count:
+        out(t("cli.status_added", count=count, playlist=record.get("name") or spotify_add.default_playlist_name()))
     try:
         spotify_add.read_client_id()
         configured = True

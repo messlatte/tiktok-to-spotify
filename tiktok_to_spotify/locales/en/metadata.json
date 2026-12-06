@@ -8,8 +8,8 @@
   "log_no_data": "{id}: no music data ({reason}) [{count} in a row]",
   "log_captcha": "{id}: captcha / verification detected -> stopping",
   "log_control_ok": {
-    "one": "Checking {id}, which worked before: TikTok answers there, so the {count} sound counts as deleted. Going on.",
-    "other": "Checking {id}, which worked before: TikTok answers there, so the {count} sounds count as deleted. Going on."
+    "one": "Checking {id}, which worked before: TikTok answers there, so the {count} sound counts as deleted. Continuing.",
+    "other": "Checking {id}, which worked before: TikTok answers there, so the {count} sounds count as deleted. Continuing."
   },
   "log_control_captcha": "Checking {id}: captcha / verification detected -> stopping",
   "log_control_empty": "Checking {id}: no music data there either ({reason}) -> stopping",

@@ -770,6 +770,69 @@ class PlaylistNameTest(RunBase):
         self.assertEqual(self.fake.calls("POST", "/me/playlists"), [])
         self.assertEqual(self.stored(), {"id": "P", "name": "Renamed in Spotify"})
 
+    def test_without_login_the_question_names_the_stored_playlist(self):
+        # finding 2.1: the dry run could not look the playlist up, but the write goes to the stored one
+        self.classification(1)
+        (self.data / "playlist.json").write_text(json.dumps({"id": "P", "name": "Road trip"}), encoding="utf-8")
+        summary = {}
+        self.assertEqual(self.run_main(summary=summary), 0, self.err)
+        self.assertEqual(summary["playlist"], "Road trip")
+        self.assertEqual(self.fake.requests, [])
+
+    def test_hint_after_the_dry_run_keeps_playlist_and_max(self):
+        # finding 2.2: copying the hint must write where the dry run said
+        self.classification(3)
+        self.token()
+        self.assertEqual(self.run_main("--playlist", "Road trip", "--max", "2"), 0, self.err)
+        hint = [line for line in self.out.splitlines() if "add --apply" in line]
+        self.assertEqual(len(hint), 1, self.out)
+        self.assertIn(f"{i18n.COMMAND} add --apply --playlist ", hint[0])
+        self.assertIn("Road trip", hint[0])
+        self.assertTrue(hint[0].endswith(" --max 2"), hint[0])
+        self.assertEqual(self.run_main(), 0, self.err)
+        self.assertIn(f"{i18n.COMMAND} add --apply   (to try a single song first, add --max 1)", self.out)
+        self.assertNotIn("--playlist", self.out)
+
+    def test_a_new_playlist_gets_the_songs_added_to_another_one(self):
+        # finding 2.3: added.json remembers the playlist; another playlist is not "did you remove it?"
+        self.classification(2)
+        self.token()
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        first = self.stored()["id"]
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 0, self.err)
+        second = self.stored()["id"]
+        self.assertEqual(self.fake.items[second], [sid(1), sid(2)])
+        self.assertNotIn("did you remove it", self.out)
+        added = json.loads((self.data / "added.json").read_text(encoding="utf-8"))
+        self.assertEqual(added[sid(1)]["playlists"], sorted([first, second]))
+        # removing a song from the new playlist keeps it out of that playlist
+        self.fake.items[second].remove(sid(1))
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        self.assertEqual(self.fake.items[second], [sid(2)])
+        self.assertIn("“Song 1”: added before, but no longer in the playlist (did you remove it?)", self.out)
+        self.assertEqual(self.fake.items[first], [sid(1), sid(2)])
+
+    def test_dry_run_does_not_change_the_stored_playlist(self):
+        # finding 2.4
+        self.classification(1)
+        self.token()
+        self.fake.playlists = [self.own_playlist("P"), self.own_playlist("X", name="Road trip")]
+        self.fake.items["P"], self.fake.items["X"] = [], []
+        (self.data / "playlist.json").write_text(json.dumps({"id": "P", "name": PLAYLIST}), encoding="utf-8")
+        self.assertEqual(self.run_main("--playlist", "Road trip"), 0, self.err)
+        self.assertEqual(self.stored(), {"id": "P", "name": PLAYLIST})
+
+    def test_playlist_name_never_picks_a_renamed_stored_playlist(self):
+        # finding 2.5: the stored playlist was renamed in Spotify, another one carries the asked-for name
+        self.classification(1)
+        self.token()
+        self.fake.playlists = [self.own_playlist("STORED", name="Renamed"), self.own_playlist("X", name="Road trip")]
+        self.fake.items["STORED"], self.fake.items["X"] = [], []
+        (self.data / "playlist.json").write_text(json.dumps({"id": "STORED", "name": "Road trip"}), encoding="utf-8")
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 0, self.err)
+        self.assertEqual(self.fake.items["X"], [sid(1)])
+        self.assertEqual(self.fake.items["STORED"], [])
+
     def test_same_name_as_stored_keeps_the_stored_id(self):
         self.classification(1)
         self.token()
@@ -950,7 +1013,7 @@ class SafetyNetTest(RunBase):
         self.token()
         with mock.patch.object(sa.Spotify, "find_playlist", side_effect=KeyboardInterrupt):
             self.assertEqual(self.run_main("--apply"), 1)
-        self.assertIn("Cancelled", self.err)
+        self.assertIn("Canceled", self.err)
         self.assertNotIn("Traceback", self.err)
 
 

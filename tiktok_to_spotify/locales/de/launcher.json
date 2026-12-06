@@ -8,5 +8,6 @@
   "stop_no_pid": "Auf Port {port} antwortet ein Auswahl-Server, aber es gibt keine PID-Datei ({pidfile}); er lässt sich von hier nicht beenden. Er endet, wenn du den Rechner neu startest.",
   "stop_done": "Auswahl-Server beendet (PID {pid}).",
   "stop_failed": "Der Auswahl-Server (PID {pid}) antwortet noch auf Port {port}.",
-  "stop_other_server": "Der Auswahl-Server auf Port {port} (PID {pid}) gehört zu einem anderen Datenordner (die PID in {pidfile} passt nicht); er wurde nicht beendet."
+  "stop_other_server": "Der Auswahl-Server auf Port {port} wurde wahrscheinlich aus einer anderen Kopie des Tools gestartet und deshalb nicht beendet. Führe dort `{command} review --stop` aus oder starte den Rechner neu.",
+  "stop_old_server": "Auf Port {port} antwortet ein Auswahl-Server einer älteren Version des Tools. Er sagt nicht, welcher Prozess er ist, deshalb lässt er sich von hier nicht beenden. Er endet, wenn du den Rechner neu startest."
 }

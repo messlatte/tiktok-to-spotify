@@ -3,10 +3,10 @@
   "not_fetched": "No data from TikTok: the metadata has not been fetched yet.",
   "no_original_flag": "The TikTok data doesn't say whether this is an official sound or one uploaded by a user.",
   "upload_no_song": "Uploaded by a TikTok user without a song name (“original sound”). TikTok knows no song for it; only listening helps.",
-  "upload_mapped": "A user's own upload, often an edit or a sped-up version. TikTok links it to this Spotify song; only you can hear whether it is the same version.",
+  "upload_mapped": "Uploaded by a TikTok user, often an edit or a sped-up version. TikTok links it to this Spotify song; only you can hear whether it is the same version.",
   "official_no_mapping": "TikTok doesn't link this official sound to a Spotify song. Search for it on Spotify yourself.",
   "spotify_data_missing": "The Spotify data for the candidate could not be loaded, so title and artists cannot be compared.",
-  "exact_match": "Official TikTok sound; title including version note and artists match the Spotify song.",
+  "exact_match": "Official TikTok sound; the title including its version note matches the Spotify song, and at least one artist is the same.",
   "official_title_differs": "Official TikTok sound, but the titles differ (TikTok “{tiktok_title}”, Spotify “{spotify_title}”).",
   "official_artist_differs": "Official TikTok sound, but no artist in common (TikTok “{tiktok_artist}”, Spotify “{spotify_artists}”).",
   "official_both_differ": "Official TikTok sound, but the titles differ (TikTok “{tiktok_title}”, Spotify “{spotify_title}”) and no artist in common (TikTok “{tiktok_artist}”, Spotify “{spotify_artists}”)."

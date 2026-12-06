@@ -19,7 +19,7 @@ from .paths import data_dir, write_json_atomic
 # Regex as in SoundCache; addition at the end (lookahead): the id must be the whole run of digits up to the end of the
 # link. Without it "song-2-7123456" wrongly yields "2", because the slug is only consumed up to the first digit.
 MUSIC_ID_RE = re.compile(
-    r"(?:/music/|music[-/]|share/music/)(?:[^/?#\s]*?-)?(\d+)(?:\.html)?(?=$|[/?#&\s])",
+    r"(?:/music/|music[-/]|share/music/)(?:[^/?#\s]*?-)?([0-9]+)(?:\.html)?(?=$|[/?#&\s])",
     re.IGNORECASE,
 )
 

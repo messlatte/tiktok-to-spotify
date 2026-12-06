@@ -6,7 +6,7 @@
   "upload_mapped": "Von einem TikTok-Nutzer hochgeladen, oft ein Edit oder Sped-up. TikTok verknüpft ihn mit diesem Spotify-Song; ob es dieselbe Version ist, kannst nur du hören.",
   "official_no_mapping": "TikTok verknüpft diesen offiziellen Sound mit keinem Spotify-Song. Such ihn selbst auf Spotify.",
   "spotify_data_missing": "Spotify-Daten zum Kandidaten sind nicht ladbar, Titel und Künstler lassen sich nicht vergleichen.",
-  "exact_match": "Offizieller TikTok-Sound; Titel samt Versionsangabe und Künstler stimmen mit dem Spotify-Song überein.",
+  "exact_match": "Offizieller TikTok-Sound; Titel samt Versionsangabe stimmt mit dem Spotify-Song überein, und mindestens ein Künstler ist derselbe.",
   "official_title_differs": "Offizieller TikTok-Sound, aber Titel verschieden (TikTok „{tiktok_title}“, Spotify „{spotify_title}“).",
   "official_artist_differs": "Offizieller TikTok-Sound, aber kein gemeinsamer Künstler (TikTok „{tiktok_artist}“, Spotify „{spotify_artists}“).",
   "official_both_differ": "Offizieller TikTok-Sound, aber Titel verschieden (TikTok „{tiktok_title}“, Spotify „{spotify_title}“) und kein gemeinsamer Künstler (TikTok „{tiktok_artist}“, Spotify „{spotify_artists}“)."

@@ -8,8 +8,8 @@
   "log_no_data": "{id}: keine Musikdaten ({reason}) [{count} in Folge]",
   "log_captcha": "{id}: Captcha/Verifizierung erkannt -> Abbruch",
   "log_control_ok": {
-    "one": "Gegenprobe mit {id}, der vorher klappte: TikTok antwortet dort, also gilt der {count} Sound als gelöscht. Weiter.",
-    "other": "Gegenprobe mit {id}, der vorher klappte: TikTok antwortet dort, also gelten die {count} Sounds als gelöscht. Weiter."
+    "one": "Gegenprobe mit Sound {id}, der vorher geklappt hat: TikTok antwortet dort, also gilt der {count} Sound als gelöscht. Weiter.",
+    "other": "Gegenprobe mit Sound {id}, der vorher geklappt hat: TikTok antwortet dort, also gelten die {count} Sounds als gelöscht. Weiter."
   },
   "log_control_captcha": "Gegenprobe mit {id}: Captcha/Verifizierung erkannt -> Abbruch",
   "log_control_empty": "Gegenprobe mit {id}: auch dort keine Musikdaten ({reason}) -> Abbruch",

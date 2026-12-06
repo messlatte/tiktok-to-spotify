@@ -27,7 +27,7 @@ HOST, PORT = "127.0.0.1", 8765
 SERVER_NAME = "tiktok-to-spotify"  # the launcher recognises "our" server by this Server: header
 PID_HEADER = "X-Review-Server-Pid"
 ACTIONS = ("add", "skip", "reset")
-ID_RE = re.compile(r"^\d{1,25}$")
+ID_RE = re.compile(r"^[0-9]{1,25}$")  # use with fullmatch; ASCII digits only
 SPOTIFY_ID_RE = re.compile(r"^[0-9A-Za-z]{22}$")  # use with fullmatch only (otherwise "...\n" matches too)
 MAX_BODY = 10_000
 _write_lock = threading.Lock()
@@ -104,7 +104,7 @@ def build_handler(data: Path, port: int):
                 return self._json(404, {"error": t("server.not_found")})
             size = path.stat().st_size
             start, end, status = 0, size - 1, 200
-            m = re.match(r"bytes=(\d*)-(\d*)$", self.headers.get("Range", ""))
+            m = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", self.headers.get("Range", ""))
             if m and (m.group(1) or m.group(2)):
                 if m.group(1):
                     start = int(m.group(1))
@@ -145,10 +145,10 @@ def build_handler(data: Path, port: int):
                 return self._file(page, "text/html; charset=utf-8")
             if path == "/api/decisions":
                 return self._json(200, read_json(data / "decisions.json", {}))
-            m = re.fullmatch(r"/audio/(\d{1,25})\.mp3", path)
+            m = re.fullmatch(r"/audio/([0-9]{1,25})\.mp3", path)
             if m:
                 return self._file(data / "audio" / f"{m.group(1)}.mp3")
-            m = re.fullmatch(r"/cover/(\d{1,25})\.jpg", path)
+            m = re.fullmatch(r"/cover/([0-9]{1,25})\.jpg", path)
             if m:
                 return self._file(data / "cover" / f"{m.group(1)}.jpg", "image/jpeg")
             return self._json(404, {"error": t("server.not_found")})
