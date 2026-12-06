@@ -1,0 +1,11 @@
+{
+  "already_running": "Already running: {url}",
+  "started": "Started (keeps running in the background): {url}",
+  "error": "Error: {message}",
+  "exited": "The server exited immediately (code {code}), probably port {port} is used by another program. Log: {log}",
+  "no_answer": "The server does not answer after {seconds} s. Log: {log}",
+  "stop_not_running": "No review server is running on port {port}.",
+  "stop_no_pid": "A review server answers on port {port}, but there is no pid file ({pidfile}), so it cannot be stopped from here.",
+  "stop_done": "Stopped the review server (pid {pid}).",
+  "stop_failed": "The review server (pid {pid}) still answers on port {port}."
+}

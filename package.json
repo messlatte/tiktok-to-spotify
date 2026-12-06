@@ -1,0 +1,17 @@
+{
+  "name": "tiktok-to-spotify",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Reads the favourite sounds from your TikTok data export and adds the exact same songs to a Spotify playlist.",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "playwright": "^1.65.2"
+  }
+}

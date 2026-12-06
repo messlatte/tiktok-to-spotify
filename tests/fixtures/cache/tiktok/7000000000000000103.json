@@ -1,0 +1,22 @@
+{
+  "id": "7000000000000000103",
+  "title": "Glass Rivers (slowed + reverb)",
+  "authorName": "northwind.clips",
+  "album": null,
+  "original": true,
+  "is_commerce_music": false,
+  "duration": 30,
+  "playUrl": null,
+  "cover": null,
+  "spotify_ids": [
+    "6mHcR1dYpLz5VtF9uAiSjW"
+  ],
+  "apple_ids": [],
+  "audio_check": {
+    "status": 200,
+    "type": "audio/mpeg",
+    "public": true
+  },
+  "audio_file": null,
+  "cover_file": null
+}

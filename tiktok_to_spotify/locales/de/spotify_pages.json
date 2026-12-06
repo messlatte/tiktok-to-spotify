@@ -1,0 +1,10 @@
+{
+  "no_og_title": "kein og:title auf der Seite",
+  "found": "{ids} Spotify-IDs gefunden, {pending} noch ohne Cache-Datei",
+  "not_loadable": "{id}: NICHT ladbar ({error})",
+  "loaded": "{id}: {title} - {artists} ({album}, {year})",
+  "warning_failed": {
+    "one": "Warnung: {count} Spotify-Seite nicht ladbar; diese Kandidaten gelten nie als 1:1 und kommen zur Prüfung.",
+    "other": "Warnung: {count} Spotify-Seiten nicht ladbar; diese Kandidaten gelten nie als 1:1 und kommen zur Prüfung."
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "body_not_object": "Der Body muss ein JSON-Objekt sein.",
+  "bad_action": "Ungültige Aktion, erlaubt: {allowed}",
+  "bad_music_id": "music_id fehlt oder ist keine Zahl.",
+  "bad_spotify_id": "spotify_id fehlt oder ist keine gültige Spotify-Track-ID (22 Zeichen).",
+  "not_found": "nicht gefunden",
+  "foreign_host": "fremder Host",
+  "foreign_origin": "fremder Ursprung",
+  "content_type": "Content-Type muss application/json sein.",
+  "body_missing": "Der Body fehlt oder ist zu groß.",
+  "body_invalid": "Der Body ist kein gültiges JSON.",
+  "port_busy": "Fehler: Der Port {port} ist belegt oder nicht nutzbar ({error}). Läuft die Auswahlseite schon? Sonst: --port <andere Zahl>.",
+  "listening": "Auswahlseite: http://{host}:{port}/   (Beenden mit Strg+C)",
+  "stopped": "Beendet."
+}

@@ -1,0 +1,15 @@
+{
+  "body_not_object": "The body must be a JSON object.",
+  "bad_action": "Invalid action, allowed: {allowed}",
+  "bad_music_id": "music_id is missing or not a number.",
+  "bad_spotify_id": "spotify_id is missing or not a valid Spotify track id (22 characters).",
+  "not_found": "not found",
+  "foreign_host": "foreign host",
+  "foreign_origin": "foreign origin",
+  "content_type": "Content-Type must be application/json.",
+  "body_missing": "The body is missing or too large.",
+  "body_invalid": "The body is not valid JSON.",
+  "port_busy": "Error: port {port} is busy or not usable ({error}). Is the review page already running? Otherwise use --port <other number>.",
+  "listening": "Review page: http://{host}:{port}/   (stop with Ctrl+C)",
+  "stopped": "Stopped."
+}

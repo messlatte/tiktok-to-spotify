@@ -1,0 +1,371 @@
+"""The one command: `tiktok-to-spotify` (or `python -m tiktok_to_spotify`).
+
+  tiktok-to-spotify <export.zip>        same as `run`
+  tiktok-to-spotify run <export>        read the export, look up every sound, sort them, open the review page
+  tiktok-to-spotify review [--stop]     open the review page again (or stop its background server)
+  tiktok-to-spotify add [--apply]       dry run, then asks before adding your choices to Spotify
+  tiktok-to-spotify setup               set up your own Spotify app, step by step (once)
+  tiktok-to-spotify login               log in to Spotify again
+  tiktok-to-spotify status              what's done and what comes next (also: no command at all)
+  tiktok-to-spotify check               check Python, Node, Playwright and the browser
+  --lang en|de                          language of the messages (default: your system's)
+
+Each step of `run` is its own process (like the separate scripts before), so a crash in one step can't leave the
+others half done; the exit code of the first failing step is passed on (2 = TikTok showed a captcha or stopped
+answering, see node/tiktok_metadata.mjs).
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from . import i18n
+from .i18n import t
+from .paths import ROOT, data_dir, read_json, user_state_dir
+
+COMMAND = "tiktok-to-spotify"
+COMMANDS = ("run", "review", "add", "setup", "login", "status", "check")
+NODE_SCRIPT = ROOT / "node" / "tiktok_metadata.mjs"
+MIN_NODE = 18
+
+
+def interactive():
+    try:
+        return sys.stdin.isatty() and sys.stdout.isatty()
+    except (AttributeError, ValueError):
+        return False
+
+
+def ask(question, default=False, input_fn=input):
+    """Yes/no question; Enter takes the default. Accepts y/yes, and j/ja in German."""
+    hint = t("cli.yes_no_default_yes") if default else t("cli.yes_no_default_no")
+    while True:
+        try:
+            answer = input_fn(f"{question} {hint} ").strip().lower()
+        except EOFError:
+            return default
+        if not answer:
+            return default
+        if answer in ("y", "yes", "j", "ja"):
+            return True
+        if answer in ("n", "no", "nein"):
+            return False
+        print(t("cli.yes_no_again"))
+
+
+# ---------------------------------------------------------------- prerequisites
+
+def node_version():
+    node = shutil.which("node")
+    if not node:
+        return None
+    try:
+        out = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=20).stdout.strip()
+        return int(out.lstrip("v").split(".")[0]), out
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def check_prerequisites(with_browser=False, out=print):
+    """Prints one line per prerequisite. Returns True when everything needed for `run` is there."""
+    ok = True
+    py = sys.version_info
+    out(t("cli.check_python", version=f"{py.major}.{py.minor}.{py.micro}"))
+    if py < (3, 9):
+        out(t("cli.check_python_old"))
+        ok = False
+    node = node_version()
+    if node is None:
+        out(t("cli.check_node_missing"))
+        return False
+    out(t("cli.check_node", version=node[1]))
+    if node[0] < MIN_NODE:
+        out(t("cli.check_node_old", minimum=MIN_NODE))
+        ok = False
+    if not (ROOT / "node_modules" / "playwright").is_dir():
+        out(t("cli.check_playwright_missing"))
+        return False
+    out(t("cli.check_playwright"))
+    if with_browser:
+        probe = ("import('./node/browser.mjs').then(async (m) => { const b = await m.launchBrowser(); "
+                 "console.log(b.version()); await b.close(); }).catch((e) => { console.error(e.message); "
+                 "process.exit(1); })")
+        r = subprocess.run(["node", "--input-type=module", "-e", probe], cwd=ROOT, capture_output=True, text=True,
+                           encoding="utf-8", timeout=120)
+        if r.returncode == 0:
+            out(t("cli.check_browser", version=r.stdout.strip()))
+        else:
+            out(r.stderr.strip() or t("browser.missing"))
+            ok = False
+    return ok
+
+
+# ---------------------------------------------------------------- steps
+
+def _step(number, total, name, command, env):
+    print("\n" + t("cli.step", number=number, total=total, name=name), flush=True)
+    r = subprocess.run(command, cwd=ROOT, env=env)
+    if r.returncode != 0:
+        print("\n" + t("cli.step_failed", name=name, code=r.returncode), file=sys.stderr)
+    return r.returncode
+
+
+def _env():
+    env = dict(os.environ)
+    env["TTS_LANG"] = i18n.language()
+    existing = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = str(ROOT) + (os.pathsep + existing if existing else "")
+    return env
+
+
+def counts(classification):
+    result = {k: 0 for k in ("exact", "check", "unknown", "unavailable")}
+    for e in classification or []:
+        if e.get("category") in result:
+            result[e["category"]] += 1
+    return result
+
+
+def cmd_run(args):
+    export = Path(args.export).expanduser()
+    if not export.exists():
+        print(t("cli.export_not_found", path=export), file=sys.stderr)
+        print(t("cli.export_how"), file=sys.stderr)
+        return 1
+    if not check_prerequisites(out=lambda s: None):
+        check_prerequisites()
+        return 1
+    py, env = sys.executable, _env()
+    node_args = [a for a, on in (("--refetch", args.refetch), ("--accept-missing", args.accept_missing)) if on]
+    steps = [
+        (t("cli.step_export"), [py, "-m", "tiktok_to_spotify.export_reader", str(export.resolve())]),
+        (t("cli.step_tiktok"), ["node", str(NODE_SCRIPT), *node_args]),
+        (t("cli.step_spotify"), [py, "-m", "tiktok_to_spotify.spotify_pages"]),
+        (t("cli.step_classify"), [py, "-m", "tiktok_to_spotify.classify"]),
+        (t("cli.step_page"), [py, "-m", "tiktok_to_spotify.review_page"]),
+    ]
+    for number, (name, command) in enumerate(steps, 1):
+        code = _step(number, len(steps) + 1, name, command, env)
+        if code:
+            if code == 2:
+                print(t("cli.resume_hint", command=COMMAND, path=args.export), file=sys.stderr)
+            return code
+    c = counts(read_json(data_dir() / "classification.json", []))
+    print("\n" + t("cli.result", **c))
+    launcher_args = [py, "-m", "tiktok_to_spotify.launcher"]
+    if args.port:
+        launcher_args += ["--port", str(args.port)]
+    if args.no_browser:
+        launcher_args.append("--no-browser")
+    code = _step(len(steps) + 1, len(steps) + 1, t("cli.step_review"), launcher_args, env)
+    if code:
+        return code
+    print("\n" + t("cli.after_run", command=COMMAND))
+    return 0
+
+
+def cmd_review(args):
+    if not (data_dir() / "review.html").exists():
+        print(t("cli.no_page_yet", command=COMMAND), file=sys.stderr)
+        return 1
+    command = [sys.executable, "-m", "tiktok_to_spotify.launcher"]
+    if args.port:
+        command += ["--port", str(args.port)]
+    if args.stop:
+        command.append("--stop")
+    if args.no_browser:
+        command.append("--no-browser")
+    return subprocess.run(command, cwd=ROOT, env=_env()).returncode
+
+
+def cmd_add(args, input_fn=input, settings=None):
+    from . import setup_wizard, spotify_add
+
+    settings = settings or {}
+    talk = interactive() if args.interactive is None else args.interactive
+    passthrough = []
+    if args.max is not None:
+        passthrough += ["--max", str(args.max)]
+    if args.playlist:
+        passthrough += ["--playlist", args.playlist]
+    try:
+        spotify_add.read_client_id()
+    except spotify_add.SpotifyError:
+        if not talk:
+            print(t("spotify.error", message=t("spotify.client_id_missing", command=COMMAND)), file=sys.stderr)
+            return 1
+        print(t("cli.add_needs_setup"))
+        if not ask(t("cli.ask_setup_now"), default=True, input_fn=input_fn):
+            return 1
+        code = setup_wizard.run(input_fn=input_fn, settings=settings)
+        if code:
+            return code
+    if args.apply:
+        return spotify_add.main(["--apply", *passthrough], **settings)
+    if talk:
+        sp = spotify_add.Spotify(data_dir(), **settings)
+        if not sp.logged_in():
+            print(t("cli.add_login_first"))
+            if ask(t("cli.ask_login_now"), default=True, input_fn=input_fn):
+                code = spotify_add.main(["--login"], **settings)
+                if code:
+                    return code
+    summary = {}
+    code = spotify_add.main(passthrough, hint=not talk, summary=summary, **settings)
+    if code or not talk:
+        return code
+    if not summary.get("new"):
+        return 0
+    if ask(t("cli.ask_apply", count=summary["new"], playlist=summary.get("playlist", "")), default=False,
+           input_fn=input_fn):
+        return spotify_add.main(["--apply", *passthrough], **settings)
+    print(t("cli.add_not_applied", command=COMMAND))
+    return 0
+
+
+def cmd_setup(args, input_fn=input, settings=None):
+    from . import setup_wizard
+
+    return setup_wizard.run(input_fn=input_fn, settings=settings or {})
+
+
+def cmd_login(args):
+    from . import spotify_add
+
+    return spotify_add.main(["--login"])
+
+
+def cmd_status(args, out=print):
+    from . import spotify_add
+
+    data = data_dir()
+    favorites = read_json(data / "favorites.json")
+    if favorites is None:
+        out(t("cli.status_nothing", command=COMMAND))
+        out(t("cli.export_how"))
+        return 0
+    out(t("cli.status_favorites", count=len(favorites), path=data))
+    classification = read_json(data / "classification.json")
+    if classification is None:
+        out(t("cli.status_not_classified", command=COMMAND))
+        return 0
+    c = counts(classification)
+    out(t("cli.result", **c))
+    decisions = read_json(data / "decisions.json", {}) or {}
+    decided = sum(1 for v in decisions.values() if isinstance(v, dict) and v.get("action") in ("add", "skip"))
+    out(t("cli.status_decided", count=decided, total=c["check"] + c["unknown"]))
+    added = read_json(data / "added.json", {}) or {}
+    playlist = (read_json(data / "playlist.json", {}) or {}).get("name")
+    if added:
+        out(t("cli.status_added", count=len(added), playlist=playlist or spotify_add.default_playlist_name()))
+    try:
+        spotify_add.read_client_id()
+        configured = True
+    except spotify_add.SpotifyError:
+        configured = False
+    if not configured:
+        out(t("cli.status_next_setup", command=COMMAND))
+    out(t("cli.status_next", command=COMMAND))
+    return 0
+
+
+def cmd_check(args):
+    ok = check_prerequisites(with_browser=True)
+    from . import spotify_add
+
+    try:
+        spotify_add.read_client_id()
+        print(t("cli.check_spotify_configured"))
+    except spotify_add.SpotifyError:
+        print(t("cli.check_spotify_missing", command=COMMAND))
+    print(t("cli.check_ok") if ok else t("cli.check_failed"))
+    return 0 if ok else 1
+
+
+# ---------------------------------------------------------------- arguments
+
+class _Parser(argparse.ArgumentParser):
+    def error(self, message):
+        print(t("cli.error", message=message), file=sys.stderr)
+        print(t("cli.usage_hint", command=COMMAND), file=sys.stderr)
+        raise SystemExit(2)
+
+
+def build_parser():
+    p = _Parser(prog=COMMAND, description=t("cli.help_description"), allow_abbrev=False)
+    p.add_argument("--lang", choices=i18n.LANGUAGES, help=t("cli.help_lang"))
+    sub = p.add_subparsers(dest="command", metavar="<command>", parser_class=_Parser)
+
+    r = sub.add_parser("run", help=t("cli.help_run"), description=t("cli.help_run"), allow_abbrev=False)
+    r.add_argument("export", help=t("cli.help_export"))
+    r.add_argument("--refetch", action="store_true", help=t("cli.help_refetch"))
+    r.add_argument("--accept-missing", action="store_true", help=t("cli.help_accept_missing"))
+    r.add_argument("--no-browser", action="store_true", help=t("cli.help_no_browser"))
+    r.add_argument("--port", type=int, help=t("cli.help_port"))
+
+    v = sub.add_parser("review", help=t("cli.help_review"), description=t("cli.help_review"), allow_abbrev=False)
+    v.add_argument("--stop", action="store_true", help=t("cli.help_stop"))
+    v.add_argument("--no-browser", action="store_true", help=t("cli.help_no_browser"))
+    v.add_argument("--port", type=int, help=t("cli.help_port"))
+
+    a = sub.add_parser("add", help=t("cli.help_add"), description=t("cli.help_add"), allow_abbrev=False)
+    a.add_argument("--apply", action="store_true", help=t("cli.help_apply"))
+    a.add_argument("--max", type=int, metavar="N", help=t("cli.help_max"))
+    a.add_argument("--playlist", metavar="NAME", help=t("cli.help_playlist"))
+    a.set_defaults(interactive=None)
+
+    sub.add_parser("setup", help=t("cli.help_setup"), description=t("cli.help_setup"))
+    sub.add_parser("login", help=t("cli.help_login"), description=t("cli.help_login"))
+    sub.add_parser("status", help=t("cli.help_status"), description=t("cli.help_status"))
+    sub.add_parser("check", help=t("cli.help_check"), description=t("cli.help_check"))
+    return p
+
+
+def _take_lang(argv):
+    """--lang may stand anywhere; it is applied before any text is printed and removed from argv."""
+    rest, lang = [], None
+    i = 0
+    while i < len(argv):
+        a = argv[i]
+        if a == "--lang" and i + 1 < len(argv):
+            lang = argv[i + 1]
+            i += 2
+            continue
+        if a.startswith("--lang="):
+            lang = a.split("=", 1)[1]
+            i += 1
+            continue
+        rest.append(a)
+        i += 1
+    return rest, lang
+
+
+def main(argv=None):
+    i18n.utf8_output()
+    argv = list(sys.argv[1:] if argv is None else argv)
+    argv, lang = _take_lang(argv)
+    if lang is not None:
+        if lang not in i18n.LANGUAGES:
+            print(t("cli.error", message=t("spotify.args_lang")), file=sys.stderr)
+            return 2
+        i18n.set_language(lang)
+        os.environ["TTS_LANG"] = lang
+    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+        argv = ["run", *argv]  # `tiktok-to-spotify my-export.zip`
+    try:
+        args = build_parser().parse_args(argv)
+    except SystemExit as e:
+        return e.code if isinstance(e.code, int) else 2
+    handlers = {"run": cmd_run, "review": cmd_review, "add": cmd_add, "setup": cmd_setup, "login": cmd_login,
+                "status": cmd_status, "check": cmd_check, None: cmd_status}
+    try:
+        return handlers[args.command](args)
+    except KeyboardInterrupt:
+        print(t("spotify.cancelled"), file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

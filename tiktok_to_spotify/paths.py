@@ -1,0 +1,62 @@
+"""Shared paths and JSON helpers (standard library only).
+
+Folders can be moved with environment variables (the tests do that):
+  TTS_DATA_DIR    default: <repository>/data
+  TTS_STATE_DIR   default: the per-user folder below (holds the Spotify login, never the repository)
+"""
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+APP = "tiktok-to-spotify"
+
+
+def data_dir() -> Path:
+    return Path(os.environ.get("TTS_DATA_DIR") or ROOT / "data")
+
+
+def page_path() -> Path:
+    """The generated review page."""
+    return data_dir() / "review.html"
+
+
+def user_state_dir() -> Path:
+    """Per-user folder outside the repository: %LOCALAPPDATA% on Windows, ~/Library/Application Support on macOS,
+    $XDG_STATE_HOME (or ~/.local/state) elsewhere."""
+    if os.environ.get("TTS_STATE_DIR"):
+        return Path(os.environ["TTS_STATE_DIR"])
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state")
+    return base / APP
+
+
+def read_json(path, default=None):
+    path = Path(path)
+    if not path.exists():
+        return default
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_json_atomic(path, data):
+    """Write a temp file in the same folder, then replace (never a half-written file)."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=path.name + ".", suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(data, f, ensure_ascii=False, indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, path)
+    except BaseException:
+        if os.path.exists(tmp):
+            os.unlink(tmp)
+        raise

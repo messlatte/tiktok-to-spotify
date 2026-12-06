@@ -1,0 +1,14 @@
+# your own data: TikTok export, fetched metadata, decisions, review page, logs
+data/
+export/
+*.zip
+!tests/fixtures/*.zip
+# Spotify client id (see .env.example); the login token lives outside the repository
+.env
+.env.*
+!.env.example
+spotify_token*.json
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/

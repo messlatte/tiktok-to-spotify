@@ -1,0 +1,13 @@
+{
+  "tiktok_missing": "Keine Daten von TikTok: Der Abruf zu diesem Sound hat nichts geliefert.",
+  "not_fetched": "Keine Daten von TikTok: Die Metadaten sind noch nicht geholt.",
+  "no_original_flag": "In den TikTok-Daten fehlt die Angabe, ob es ein offizieller Sound oder ein eigener Upload ist.",
+  "upload_no_song": "Eigener Upload ohne Songangabe („original sound“): TikTok kennt keinen Song dazu, nur Hören hilft.",
+  "upload_mapped": "Eigener Upload eines Nutzers, oft ein Edit oder Sped-up. TikTok ordnet ihn diesem Spotify-Song zu; ob es dieselbe Version ist, kannst nur du hören.",
+  "official_no_mapping": "Offizieller TikTok-Sound ohne Spotify-Zuordnung bei TikTok: kein Kandidat, such ihn selbst auf Spotify.",
+  "spotify_data_missing": "Spotify-Daten zum Kandidaten sind nicht ladbar, Titel und Künstler lassen sich nicht vergleichen.",
+  "exact_match": "Offizieller TikTok-Sound; Titel samt Versionsangabe und Künstler stimmen mit dem Spotify-Song überein.",
+  "official_title_differs": "Offizieller TikTok-Sound, aber Titel verschieden (TikTok „{tiktok_title}“, Spotify „{spotify_title}“).",
+  "official_artist_differs": "Offizieller TikTok-Sound, aber kein gemeinsamer Künstler (TikTok „{tiktok_artist}“, Spotify „{spotify_artists}“).",
+  "official_both_differ": "Offizieller TikTok-Sound, aber Titel verschieden (TikTok „{tiktok_title}“, Spotify „{spotify_title}“) und kein gemeinsamer Künstler (TikTok „{tiktok_artist}“, Spotify „{spotify_artists}“)."
+}

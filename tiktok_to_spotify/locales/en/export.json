@@ -1,0 +1,14 @@
+{
+  "path_not_found": "Path not found: {path}",
+  "no_list": "No 'FavoriteSoundList' found in the export (Likes and Favorites > Favorite Sounds).",
+  "usage": "Usage: <export.zip | folder | file.json>",
+  "error": "Error: {message}",
+  "read_count": {
+    "one": "{count} saved sound read -> {path}",
+    "other": "{count} saved sounds read -> {path}"
+  },
+  "skipped_without_id": {
+    "one": "Note: {count} entry without a recognizable sound ID skipped.",
+    "other": "Note: {count} entries without a recognizable sound ID skipped."
+  }
+}

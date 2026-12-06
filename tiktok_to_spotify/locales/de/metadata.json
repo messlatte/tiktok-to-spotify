@@ -1,0 +1,27 @@
+{
+  "favorites_missing": "Fehler: {path} fehlt. Fang mit deinem TikTok-Datenexport an: tiktok-to-spotify <dein-export.zip>",
+  "start": {
+    "one": "{total} Favorit, {pending} ohne Cache-Datei{flag}",
+    "other": "{total} Favoriten, {pending} ohne Cache-Datei{flag}"
+  },
+  "log_ok": "{id}: ok - {title} / {author} (original={original}, spotify={spotify})",
+  "log_no_data": "{id}: keine Musikdaten ({reason}) [{count} in Folge]",
+  "log_captcha": "{id}: Captcha/Verifizierung erkannt -> Abbruch",
+  "log_control_ok": {
+    "one": "Kontrolle mit {id}: TikTok liefert dort Musikdaten -> der {count} Sound gilt als gelöscht, weiter",
+    "other": "Kontrolle mit {id}: TikTok liefert dort Musikdaten -> die {count} Sounds gelten als gelöscht, weiter"
+  },
+  "log_control_captcha": "Kontrolle mit {id}: Captcha/Verifizierung erkannt -> Abbruch",
+  "log_control_empty": "Kontrolle mit {id}: auch dort keine Musikdaten ({reason}) -> Abbruch",
+  "log_done": "fertig: {fetched} geholt, {failed} als Fehler gespeichert, {controls} Kontrollen",
+  "stop_captcha": "STOPP: TikTok zeigt eine Verifizierung (Captcha). Der Lauf wurde sauber beendet, bereits geholte Sounds bleiben gespeichert. Nicht umgehen: Starte später (z. B. in einigen Stunden) erneut, es geht dort weiter, wo es aufgehört hat.",
+  "stop_failures": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}). Das sieht nach einer Sperre aus, nicht nach gelöschten Sounds; diese Sounds wurden nicht als Fehler gespeichert. Starte später erneut. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
+  "stop_failures_control": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}), und auch der Kontroll-Sound {control}, der vorher klappte, liefert keine. Das sieht nach einer Sperre aus, nicht nach gelöschten Sounds; diese Sounds wurden nicht als Fehler gespeichert. Starte später erneut. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
+  "reason_timeout": "Zeitüberschreitung",
+  "reason_not_loadable": "Seite nicht ladbar",
+  "reason_no_json": "Antwort {status} ohne JSON",
+  "reason_no_music_object": "kein Musik-Objekt (statusCode {status_code})",
+  "reason_other_id": "andere Sound-ID in der Antwort ({id})",
+  "reason_unknown": "?",
+  "download_http": "Browserkontext: HTTP {status}"
+}

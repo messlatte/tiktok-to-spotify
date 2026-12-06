@@ -1,0 +1,10 @@
+{
+  "no_og_title": "no og:title on the page",
+  "found": "{ids} Spotify IDs found, {pending} without a cache file yet",
+  "not_loadable": "{id}: NOT loadable ({error})",
+  "loaded": "{id}: {title} - {artists} ({album}, {year})",
+  "warning_failed": {
+    "one": "Warning: {count} Spotify page could not be loaded; these candidates never count as exact and go to review.",
+    "other": "Warning: {count} Spotify pages could not be loaded; these candidates never count as exact and go to review."
+  }
+}

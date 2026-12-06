@@ -1,0 +1,4 @@
+{
+  "favorites_missing": "Error: favorites.json is missing. Start with your TikTok data export: tiktok-to-spotify <your-export.zip>",
+  "summary": "Classification: exact {exact}, check {check}, unknown {unknown}, unavailable {unavailable} (total {total})"
+}

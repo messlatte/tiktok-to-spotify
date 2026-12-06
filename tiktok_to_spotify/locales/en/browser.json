@@ -1,0 +1,3 @@
+{
+  "missing": "No browser found. Install Google Chrome, or run `npx playwright install chromium` in this folder."
+}

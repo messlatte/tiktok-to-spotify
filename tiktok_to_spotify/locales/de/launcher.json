@@ -1,0 +1,11 @@
+{
+  "already_running": "Läuft schon: {url}",
+  "started": "Gestartet (läuft im Hintergrund weiter): {url}",
+  "error": "Fehler: {message}",
+  "exited": "Der Server hat sich sofort beendet (Code {code}), vermutlich ist Port {port} von einem anderen Programm belegt. Protokoll: {log}",
+  "no_answer": "Der Server antwortet nach {seconds} s nicht. Protokoll: {log}",
+  "stop_not_running": "Auf Port {port} läuft kein Auswahl-Server.",
+  "stop_no_pid": "Auf Port {port} antwortet ein Auswahl-Server, aber es gibt keine PID-Datei ({pidfile}); er lässt sich von hier nicht beenden.",
+  "stop_done": "Auswahl-Server beendet (PID {pid}).",
+  "stop_failed": "Der Auswahl-Server (PID {pid}) antwortet noch auf Port {port}."
+}
