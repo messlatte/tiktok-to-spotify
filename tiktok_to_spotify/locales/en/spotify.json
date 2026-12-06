@@ -69,5 +69,6 @@
   "help_max": "add at most N songs (from 1 up)",
   "help_playlist": "name of the playlist (default: “{name}”)",
   "help_lang": "language of the messages (en or de)",
-  "next_step_single": "   (to try a single song first, add --max 1)"
+  "next_step_single": "   (to try a single song first, add --max 1)",
+  "next_step_same": "To add them, run the same command again with --apply."
 }

@@ -217,8 +217,8 @@ def cmd_add(args, input_fn=input, settings=None):
     if not summary.get("new"):
         return 0
     if ask(t("cli.ask_apply", count=summary["new"], playlist=summary.get("playlist", "")), default=False,
-           input_fn=input_fn):
-        return spotify_add.main(["--apply", *passthrough], **settings)
+           input_fn=input_fn):  # the yes covers exactly the songs listed: clicks made meanwhile don't widen it
+        return spotify_add.main(["--apply", *passthrough], only=set(summary.get("ids") or []), **settings)
     print(t("cli.add_not_applied", command=COMMAND))
     return 0
 
@@ -255,6 +255,7 @@ def cmd_status(args, out=print):
     decided = sum(1 for v in decisions.values() if isinstance(v, dict) and v.get("action") in ("add", "skip"))
     out(t("cli.status_decided", count=decided, total=c["check"] + c["unknown"]))
     added = read_json(data / "added.json", {}) or {}
+    added = added if isinstance(added, dict) else {}
     record = read_json(data / "playlist.json", {}) or {}
     record = record if isinstance(record, dict) else {}
     count = sum(1 for sid in added if spotify_add.added_to(added, sid, record.get("id")))

@@ -569,9 +569,12 @@ def added_to(added, spotify_id, playlist_id):
 
 
 def _shell_arg(text):
-    """An argument the way the user types it in the shell the command line names (cmd/PowerShell or sh)."""
+    """An argument the way the user types it in the shell the command line names (cmd/PowerShell or sh); None if
+    no quoting keeps it intact in both cmd and PowerShell ($ ` " % ! or a trailing backslash)."""
     if COMMAND.endswith(".cmd"):
-        return '"' + text.replace('"', '\\"') + '"'
+        if re.search(r'[$`"%!]', text) or text.endswith("\\"):
+            return None
+        return f'"{text}"'
     return shlex.quote(text)
 
 
@@ -588,8 +591,9 @@ def read_added(data):
     return value
 
 
-def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None, **settings):
-    """One run. summary (optional dict) gets {"new": n, "playlist": name} so the caller can ask before applying."""
+def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None, only=None, **settings):
+    """One run. summary (optional dict) gets {"new": n, "playlist": name, "ids": [...]} so the caller can ask before
+    applying; only (a set of Spotify ids) then limits the apply to exactly the songs the user said yes to."""
     data = Path(data)
     sp = sp or Spotify(data, **settings)
     if login_only:
@@ -632,13 +636,16 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
     if not apply and sp.logged_in() and not playlist_id:
         print(t("spotify.playlist_missing_dry", name=sp.playlist_name))
 
-    # the playlist the songs go to, as far as known (not logged in: the stored one)
-    target = playlist_id if checked else sp.stored_playlist_id()
+    # the playlist the songs go to; unknown without a login: then only entries without "playlists" count as added
+    # before, so the dry run shows an upper bound and the apply (which checks the playlist) never adds more
+    target = playlist_id if checked else None
     present = [x for x in tracks if x["spotify_id"] in present_ids]
     earlier = [x for x in tracks if x["spotify_id"] not in present_ids and added_to(added, x["spotify_id"], target)]
     new = [x for x in tracks if x["spotify_id"] not in present_ids and not added_to(added, x["spotify_id"], target)]
     for x in earlier:
         print(t("spotify.earlier_removed" if checked else "spotify.earlier_unchecked", title=x["title"]))
+    if only is not None:  # never more than the dry run showed and the user confirmed
+        new = [x for x in new if x["spotify_id"] in only]
     held = 0
     if maximum is not None and len(new) > maximum:
         held = len(new) - maximum
@@ -671,11 +678,16 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
     if apply:  # in a dry run "added 0" right after "Would add: N" reads like a failure; plan_dry says it all
         print(t("spotify.summary", added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
     if summary is not None:
-        summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in()})
+        summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in(),
+                        "ids": [x["spotify_id"] for x in new]})
     if not apply and hint:  # the command to copy keeps --playlist and --max, or it would write somewhere else
-        flags = (f" --playlist {_shell_arg(sp.playlist_name)}" if sp.name_given else "")
-        flags += f" --max {maximum}" if maximum is not None else ""
-        print(t("spotify.next_step", flags=flags) + ("" if maximum is not None else t("spotify.next_step_single")))
+        quoted = _shell_arg(sp.playlist_name) if sp.name_given else ""
+        if quoted is None:  # a name no shell quoting keeps intact: no command to copy
+            print(t("spotify.next_step_same"))
+        else:
+            flags = (f" --playlist {quoted}" if sp.name_given else "")
+            flags += f" --max {maximum}" if maximum is not None else ""
+            print(t("spotify.next_step", flags=flags) + ("" if maximum is not None else t("spotify.next_step_single")))
     return 0
 
 
@@ -730,7 +742,7 @@ def _lang_from(argv):
     return None
 
 
-def main(argv=None, hint=True, summary=None, **settings):
+def main(argv=None, hint=True, summary=None, only=None, **settings):
     utf8_output()
     argv = list(sys.argv[1:] if argv is None else argv)
     if _lang_from(argv):
@@ -744,7 +756,7 @@ def main(argv=None, hint=True, summary=None, **settings):
         if args.playlist is not None:
             settings.setdefault("playlist_name", args.playlist)
         sp = Spotify(data_dir(), **settings)
-        return run(data_dir(), args.apply, args.max, args.login, sp=sp, hint=hint, summary=summary)
+        return run(data_dir(), args.apply, args.max, args.login, sp=sp, hint=hint, summary=summary, only=only)
     except SpotifyError as e:
         print(t("spotify.error", message=e), file=sys.stderr)
         return 1

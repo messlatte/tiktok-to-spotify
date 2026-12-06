@@ -833,6 +833,41 @@ class PlaylistNameTest(RunBase):
         self.assertEqual(self.fake.items["X"], [sid(1)])
         self.assertEqual(self.fake.items["STORED"], [])
 
+    def test_apply_writes_only_the_songs_the_user_said_yes_to(self):
+        # round 3 N1: the interactive yes covers the listed songs, nothing found later
+        self.classification(3)
+        self.token()
+        self.fake.playlists = [self.own_playlist("P")]
+        self.fake.items["P"] = []
+        self.assertEqual(self.run_main("--apply", only={sid(2)}), 0, self.err)
+        self.assertEqual(self.fake.items["P"], [sid(2)])
+
+    def test_without_login_the_dry_run_shows_an_upper_bound(self):
+        # round 3 N1: the stored playlist may be gone; without a login nothing is promised as "won't be added"
+        self.classification(3)
+        added = {sid(i): {"time": TIME, "music_id": str(i), "playlists": ["P"]} for i in (1, 2)}
+        (self.data / "added.json").write_text(json.dumps(added), encoding="utf-8")
+        (self.data / "playlist.json").write_text(json.dumps({"id": "P", "name": "Road trip"}), encoding="utf-8")
+        summary = {}
+        self.assertEqual(self.run_main(summary=summary), 0, self.err)
+        self.assertEqual(summary["new"], 3)
+        self.assertEqual(summary["ids"], [sid(1), sid(2), sid(3)])
+        self.assertNotIn("won't be added again", self.out)
+
+    def test_hint_without_a_safe_quoting_names_no_command(self):
+        # round 3 N2: "$" survives no quoting in PowerShell, "%" none in cmd
+        self.classification(1)
+        self.token()
+        with mock.patch.object(sa, "COMMAND", ".\\tiktok-to-spotify.cmd"):
+            self.assertEqual(self.run_main("--playlist", "A$AP mix"), 0, self.err)
+            self.assertIn("To add them, run the same command again with --apply.", self.out)
+            self.assertNotIn("add --apply --playlist", self.out)
+            self.assertEqual(sa._shell_arg("Road trip"), '"Road trip"')
+            for name in ("A$AP", "100%", "say \"hi\"", "wow!", "back\\"):
+                self.assertIsNone(sa._shell_arg(name), name)
+        with mock.patch.object(sa, "COMMAND", "./tiktok-to-spotify"):
+            self.assertEqual(sa._shell_arg("A$AP mix"), "'A$AP mix'")
+
     def test_same_name_as_stored_keeps_the_stored_id(self):
         self.classification(1)
         self.token()

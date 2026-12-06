@@ -69,5 +69,6 @@
   "help_max": "höchstens N Songs hinzufügen (ab 1)",
   "help_playlist": "Name der Playlist (Standard: „{name}“)",
   "help_lang": "Sprache der Meldungen (en oder de)",
-  "next_step_single": "   (erst einen einzelnen Song testen: zusätzlich --max 1)"
+  "next_step_single": "   (erst einen einzelnen Song testen: zusätzlich --max 1)",
+  "next_step_same": "Zum Hinzufügen denselben Befehl noch einmal mit --apply ausführen."
 }

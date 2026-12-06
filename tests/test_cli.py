@@ -162,6 +162,32 @@ class AskTest(unittest.TestCase):
         self.assertIs(cli.ask("?", default=True, input_fn=eof), True)
 
 
+class AddPassesTheConfirmedSongsTest(Base):
+    def test_yes_applies_exactly_the_listed_songs(self):
+        from tiktok_to_spotify import spotify_add
+        calls = []
+
+        def fake_main(argv, hint=True, summary=None, only=None, **settings):
+            calls.append((list(argv), only))
+            if summary is not None:
+                summary.update({"new": 1, "playlist": "Road trip", "logged_in": True, "ids": ["A" * 22]})
+            return 0
+        args = SimpleNamespace(apply=False, max=None, playlist=None, interactive=True)
+        with mock.patch.object(spotify_add, "main", side_effect=fake_main), \
+                mock.patch.object(spotify_add, "read_client_id", return_value="x"), \
+                mock.patch.object(spotify_add.Spotify, "logged_in", return_value=True), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.cmd_add(args, input_fn=lambda _: "y", settings={}), 0)
+        self.assertEqual(calls[-1], (["--apply"], {"A" * 22}))
+
+    def test_status_survives_a_broken_added_file(self):
+        self.write("favorites.json", [{"music_id": "1", "link": "x", "date": "d"}])
+        self.write("classification.json", [entry("1", "exact", sid(1))])
+        self.write("added.json", [1, 2])
+        out = []
+        self.assertEqual(cli.cmd_status(SimpleNamespace(), out=out.append), 0)
+
+
 class AddTest(Base):
     def setUp(self):
         super().setUp()
