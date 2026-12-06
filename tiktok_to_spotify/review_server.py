@@ -25,6 +25,7 @@ from .paths import data_dir, read_json, write_json_atomic
 
 HOST, PORT = "127.0.0.1", 8765
 SERVER_NAME = "tiktok-to-spotify"  # the launcher recognises "our" server by this Server: header
+PID_HEADER = "X-Review-Server-Pid"
 ACTIONS = ("add", "skip", "reset")
 ID_RE = re.compile(r"^\d{1,25}$")
 SPOTIFY_ID_RE = re.compile(r"^[0-9A-Za-z]{22}$")  # use with fullmatch only (otherwise "...\n" matches too)
@@ -47,7 +48,7 @@ def decide(data: Path, body):
     music_id, action, spotify_id = body.get("music_id"), body.get("action"), body.get("spotify_id")
     if action not in ACTIONS:
         return 400, {"error": t("server.bad_action", allowed=", ".join(ACTIONS))}
-    if not isinstance(music_id, str) or not ID_RE.match(music_id):
+    if not isinstance(music_id, str) or not ID_RE.fullmatch(music_id):
         return 400, {"error": t("server.bad_music_id")}
     if action == "add":
         if spotify_id is None:  # take the candidate from the classification
@@ -76,6 +77,14 @@ def build_handler(data: Path, port: int):
 
     class Handler(BaseHTTPRequestHandler):
         server_version = SERVER_NAME
+
+        def end_headers(self):
+            # PID_HEADER: `--stop` only stops the process that answers on the port and names itself here.
+            self.send_header(PID_HEADER, str(os.getpid()))
+            # the page must not be framed by other sites (clickjacking)
+            self.send_header("X-Frame-Options", "DENY")
+            self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
+            super().end_headers()
 
         def log_message(self, fmt, *args):
             if not os.environ.get("TTS_QUIET"):  # the tests switch the log off

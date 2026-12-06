@@ -17,18 +17,30 @@ from pathlib import Path
 
 from .i18n import t
 from .paths import ROOT, data_dir
-from .review_server import SERVER_NAME
+from .review_server import PID_HEADER, SERVER_NAME
 
 PORT = 8765
 
 
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))  # 127.0.0.1 never goes through a proxy
+
+
+def server_pid(port: int, timeout: float = 1.0):
+    """The pid our review server on the port reports about itself; 0 if it is ours but names no pid; None if
+    nothing answers or the answer is not from our server."""
+    try:
+        with _LOCAL.open(f"http://127.0.0.1:{port}/api/decisions", timeout=timeout) as r:
+            if r.status != 200 or not (r.headers.get("Server") or "").startswith(SERVER_NAME):
+                return None
+            value = (r.headers.get(PID_HEADER) or "").strip()
+            return int(value) if value.isdigit() else 0
+    except (OSError, ValueError):
+        return None
+
+
 def is_running(port: int, timeout: float = 1.0) -> bool:
     """True if our review server answers on the port (not just any other service)."""
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/decisions", timeout=timeout) as r:
-            return r.status == 200 and (r.headers.get("Server") or "").startswith(SERVER_NAME)
-    except (OSError, ValueError):
-        return False
+    return server_pid(port, timeout) is not None
 
 
 def _python_with_console() -> str:
@@ -75,17 +87,21 @@ def start(port: int = PORT, wait: float = 15.0):
 
 
 def stop(port: int = PORT, wait: float = 10.0):
-    """Stops the review server on the port. Only does so after checking that the process on that port answers
-    with our Server: header, so a pid file that is stale or points to an unrelated process never gets killed
-    blindly. Returns (code, message)."""
+    """Stops the review server on the port. Kills a process only if (1) our server answers on that port, (2) it
+    names its own pid, and (3) that pid is the one in this data folder's pid file. A stale pid file, a pid that
+    was given to another program, or our server of another data folder on the same port are never killed.
+    Returns (code, message)."""
     pid_file = pid_path()
-    if not is_running(port):
+    reported = server_pid(port)
+    if reported is None:
         pid_file.unlink(missing_ok=True)  # stale: the process it names is gone or no longer ours
         return 0, t("launcher.stop_not_running", port=port)
     try:
         pid = int(pid_file.read_text(encoding="ascii").strip())
     except (OSError, ValueError):
         return 1, t("launcher.stop_no_pid", port=port, pidfile=pid_file)
+    if reported != pid:
+        return 1, t("launcher.stop_other_server", port=port, pid=reported or "?", pidfile=pid_file)
     try:
         os.kill(pid, signal.SIGTERM)
     except OSError:

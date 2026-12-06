@@ -18,8 +18,8 @@ import sys
 from collections import Counter
 
 from .classify import normalize_title, shared_artists
-from .i18n import LANGUAGES, subset, t
-from .paths import data_dir, page_path, read_json
+from .i18n import COMMAND, LANGUAGES, subset, t
+from .paths import data_dir, page_path, read_json, write_text_atomic
 
 e = html.escape
 
@@ -501,10 +501,17 @@ def build_page(classification, added=None, lang="en"):
     else:
         parts.append(p_muted("page.none", lang))
 
-    parts.append(f'<footer><span{i("page.footer_intro")}>{x("page.footer_intro", lang)}</span> <code>tiktok-to-spotify add</code> '
-                 f'<span{i("page.footer_dry")}>{x("page.footer_dry", lang)}</span> <code>tiktok-to-spotify add --apply</code></footer>')
+    parts.append(f'<footer><span{i("page.footer_intro")}>{x("page.footer_intro", lang)}</span> <code>{e(COMMAND)} add</code> '
+                 f'<span{i("page.footer_after")}>{x("page.footer_after", lang)}</span></footer>')
+
+    def fill(value):
+        # the browser does not know the platform, so {command} is filled in here
+        if isinstance(value, dict):
+            return {form: text.replace("{command}", COMMAND) for form, text in value.items()}
+        return value.replace("{command}", COMMAND)
+
     # both catalogs, only what the page needs; "<" is escaped so a text can never end the script element
-    texts = {code: {k: v for k, v in subset(code, ("page.", "reason.")).items() if not k.startswith("page.cli_")}
+    texts = {code: {k: fill(v) for k, v in subset(code, ("page.", "reason.")).items() if not k.startswith("page.cli_")}
              for code in LANGUAGES}
     catalogs = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")
     return ('<!doctype html>'
@@ -527,7 +534,7 @@ def main(argv=None):
     target = page_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     added = set((read_json(data_dir() / "added.json") or {}).keys())
-    target.write_text(build_page(classification, added), encoding="utf-8")
+    write_text_atomic(target, build_page(classification, added))
     print(t("page.cli_written", path=target))
     return 0
 

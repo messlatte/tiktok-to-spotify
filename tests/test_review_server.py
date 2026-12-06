@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import os
 import socket
 import tempfile
 import threading
@@ -99,6 +100,8 @@ class ServerTest(unittest.TestCase):
 
     def test_more_400s(self):
         self.assertEqual(self.post({"music_id": "abc", "action": "skip"})[0], 400)
+        self.assertEqual(self.post({"music_id": "123\n", "action": "skip"})[0], 400)  # fullmatch, not "$"
+        self.assertNotIn("123\n", json.loads(self.get("/api/decisions")[1]))
         self.assertEqual(self.post({"action": "skip"})[0], 400)
         self.assertEqual(self.post({"music_id": "1", "action": "add", "spotify_id": "short"})[0], 400)
         # "$" would let the line break through
@@ -108,6 +111,15 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post(None, raw=b"{broken")[0], 400)
         self.assertEqual(self.post([1, 2])[0], 400)
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, content_type="text/plain")[0], 400)
+
+    def test_page_cannot_be_framed_and_names_its_pid(self):
+        for path in ("/", "/api/decisions"):
+            with self.subTest(path=path):
+                status, _, headers = self.get(path)
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["X-Frame-Options"], "DENY")
+                self.assertEqual(headers["Content-Security-Policy"], "frame-ancestors 'none'")
+                self.assertEqual(headers[srv.PID_HEADER], str(os.getpid()))
 
     def test_foreign_origin_gives_403(self):
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, origin="https://evil.example")[0], 403)

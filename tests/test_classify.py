@@ -248,12 +248,12 @@ class MainTest(LanguageTestCase):
         (self.data / "favorites.json").write_text(json.dumps(favorites), encoding="utf-8")
         code, out, _ = self.run_main()
         self.assertEqual(code, 0)
-        self.assertIn("Classification: exact 1, check 3, unknown 3, unavailable 1 (total 8)", out)
+        self.assertIn("Exact matches: 1 · your call: 3 · no song info: 3 · unavailable: 1 (total 8)", out)
         result = read_json(self.data / "classification.json")
         self.assertEqual(result[-1]["reason"]["code"], "not_fetched")
         i18n.set_language("de")
         code, out, _ = self.run_main()
-        self.assertIn("Einordnung: exakt 1, prüfen 3, unbekannt 3, fehler 1 (gesamt 8)", out)
+        self.assertIn("Exakte Treffer: 1 · du entscheidest: 3 · ohne Songangabe: 3 · nicht ladbar: 1 (gesamt 8)", out)
 
 
 if __name__ == "__main__":

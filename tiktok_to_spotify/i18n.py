@@ -19,6 +19,8 @@ from pathlib import Path
 
 LANGUAGES = ("en", "de")
 DEFAULT = "en"
+# How the user starts the tool from the repository folder (README: Install). Texts that name a command use {command}.
+COMMAND = ".\\tiktok-to-spotify.cmd" if os.name == "nt" else "./tiktok-to-spotify"
 LOCALES = Path(__file__).resolve().parent / "locales"
 
 _catalogs = {}
@@ -116,6 +118,7 @@ def t(key, lang=None, **params):
     if value is None:
         return key
     template = _pick(value, params.get("count"))
+    params.setdefault("command", COMMAND)
     try:
         return template.format(**params)
     except (KeyError, IndexError, ValueError):

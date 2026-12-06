@@ -69,7 +69,7 @@ class StatusTest(Base):
         self.assertIn("Exact matches: 1 · your call: 2 · no song info: 1 · unavailable: 1", self.out)
         self.assertIn("Decided on the review page: 1 of 3.", self.out)
         self.assertIn("Added to “TikTok favorites” so far: 1.", self.out)
-        self.assertIn("tiktok-to-spotify setup", self.out)  # no client id yet
+        self.assertIn(f"{i18n.COMMAND} setup", self.out)  # no client id yet
 
     def test_german(self):
         self.assertEqual(self.run_cli("--lang", "de", "status"), 0)
@@ -117,7 +117,6 @@ class RunTest(Base):
         self.assertIn("--no-browser", names[-1])
         self.assertIn("9123", names[-1])
         self.assertTrue(all(env["TTS_LANG"] == "de" for _, env in calls))
-        self.assertIn("1:1 gleich: 1 · du entscheidest: 1", self.out)
 
     def test_captcha_stop_passes_exit_2_and_says_how_to_resume(self):
         export = Path(self.tmp.name) / "export.zip"

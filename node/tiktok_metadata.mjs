@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { captchaDetected, buildEntry, pendingIds, fetchWithRetry, processAll, stopMessage } from "./metadata_logic.mjs";
+import { captchaDetected, buildEntry, pendingIds, fetchWithRetry, processAll, stopMessage, validId } from "./metadata_logic.mjs";
 import { launchBrowser } from "./browser.mjs";
 import { t, language } from "./i18n.mjs";
 
@@ -113,6 +113,7 @@ const pause = () => new Promise((res) => setTimeout(res, fast ? 0 : 4000 + Math.
 // Start value for the control sound: a favorite that had music data in an earlier run.
 function knownSound() {
   for (const f of favorites) {
+    if (!validId(f.music_id)) continue;
     const p = path.join(cacheDir, `${f.music_id}.json`);
     if (!fs.existsSync(p)) continue;
     try {

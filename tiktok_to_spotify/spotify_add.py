@@ -40,6 +40,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from . import i18n
 from .i18n import set_language, t, utf8_output
 from .paths import ROOT, data_dir, read_json, user_state_dir, write_json_atomic
 
@@ -54,7 +55,7 @@ MAX_TRIES_429 = 3
 MAX_RETRY_AFTER = 300
 SPOTIFY_ID_RE = re.compile(r"^[0-9A-Za-z]{22}$")  # use with fullmatch only (otherwise "…\n" passes too)
 CONTROL_CHARS_RE = re.compile(r"[\x00-\x1f\x7f-\x9f]")
-COMMAND = "tiktok-to-spotify"
+COMMAND = i18n.COMMAND
 
 
 class SpotifyError(Exception):
@@ -149,15 +150,21 @@ def env_file():
     return Path(os.environ.get("TTS_ENV_FILE") or ROOT / ".env")
 
 
+def client_id_in_file(path):
+    """The first SPOTIFY_CLIENT_ID= line of a .env file (the setup writes and replaces exactly that line)."""
+    path = Path(path)
+    if not path.is_file():
+        return None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if line.startswith("SPOTIFY_CLIENT_ID="):
+            return line.split("=", 1)[1].strip().strip("\"'") or None
+    return None
+
+
 def read_client_id():
-    value = os.environ.get("SPOTIFY_CLIENT_ID")
-    if not value:
-        env = env_file()
-        if env.is_file():
-            for line in env.read_text(encoding="utf-8").splitlines():
-                line = line.strip()
-                if line.startswith("SPOTIFY_CLIENT_ID="):
-                    value = line.split("=", 1)[1].strip().strip("\"'")
+    """The environment variable wins over .env, here and in the setup's test login."""
+    value = os.environ.get("SPOTIFY_CLIENT_ID") or client_id_in_file(env_file())
     if not value:
         raise SpotifyError(t("spotify.client_id_missing", command=COMMAND))
     return value
@@ -267,6 +274,7 @@ class Spotify:
         self.token_file = Path(token_file) if token_file else token_path(self.data)
         self.log_file = self.data / "spotify-log.jsonl"
         self.playlist_name = playlist_name or default_playlist_name()
+        self.name_given = bool(playlist_name)
         self.new_is_public = False
         self.token = read_json(self.token_file)
 
@@ -415,8 +423,14 @@ class Spotify:
 
     # -- playlist
     def find_playlist(self):
-        """Looks for the playlist (stored id, else name + own owner) in GET /me/playlists, page by page."""
-        stored = (read_json(self.data / "playlist.json") or {}).get("id")
+        """Looks for the playlist (stored id, else name + own owner) in GET /me/playlists, page by page.
+
+        The stored id (playlist.json) counts only when no name was asked for, or the asked-for name is the stored
+        one: `--playlist Other` must never write into the playlist of an earlier run. Without --playlist the stored
+        playlist wins even if its name differs (renamed in Spotify, or the default name of the other language), and
+        playlist_name takes its real name so the question and the summary name the playlist that gets written."""
+        record = read_json(self.data / "playlist.json") or {}
+        stored = record.get("id") if (not self.name_given or record.get("name") == self.playlist_name) else None
         by_name, offset = [], 0
         while True:
             page = self.request("GET", "/me/playlists", {"limit": PAGE_PLAYLISTS, "offset": offset}) or {}
@@ -425,6 +439,8 @@ class Spotify:
                 if not isinstance(p, dict):
                     continue
                 if stored and p.get("id") == stored and not p.get("collaborative"):
+                    if not self.name_given and isinstance(p.get("name"), str) and p["name"]:
+                        self.playlist_name = p["name"]
                     return stored
                 if p.get("name") == self.playlist_name:
                     by_name.append(p)
@@ -606,7 +622,8 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         extra += t("spotify.summary_rejected", count=len(rejected))
     if held:
         extra += t("spotify.summary_held", count=held)
-    print(t("spotify.summary", added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
+    if apply:  # in a dry run "added 0" right after "Would add: N" reads like a failure; plan_dry says it all
+        print(t("spotify.summary", added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
     if summary is not None:
         summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in()})
     if not apply and hint:

@@ -91,7 +91,7 @@ class ShapesTest(unittest.TestCase):
             p.write_text(json.dumps({"Profile": {}}), encoding="utf-8")
             with self.assertRaises(ValueError) as ctx:
                 er.read_export(p)
-            self.assertIn("No 'FavoriteSoundList' found", str(ctx.exception))
+            self.assertIn("Your export contains no saved sounds", str(ctx.exception))
 
     def test_zip_without_list_is_an_error(self):
         with tempfile.TemporaryDirectory() as t:

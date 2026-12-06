@@ -1,22 +1,22 @@
 {
-  "favorites_missing": "Error: {path} is missing. Start with your TikTok data export: tiktok-to-spotify <your-export.zip>",
+  "favorites_missing": "Error: {path} is missing. Start with your TikTok data export: {command} <your-export.zip>",
   "start": {
-    "one": "{total} favorite, {pending} without a cache file{flag}",
-    "other": "{total} favorites, {pending} without a cache file{flag}"
+    "one": "{total} saved sound, {pending} still to look up{flag}",
+    "other": "{total} saved sounds, {pending} still to look up{flag}"
   },
   "log_ok": "{id}: ok - {title} / {author} (original={original}, spotify={spotify})",
   "log_no_data": "{id}: no music data ({reason}) [{count} in a row]",
   "log_captcha": "{id}: captcha / verification detected -> stopping",
   "log_control_ok": {
-    "one": "Control with {id}: TikTok returns music data there -> the {count} sound counts as deleted, continuing",
-    "other": "Control with {id}: TikTok returns music data there -> the {count} sounds count as deleted, continuing"
+    "one": "Checking {id}, which worked before: TikTok answers there, so the {count} sound counts as deleted. Going on.",
+    "other": "Checking {id}, which worked before: TikTok answers there, so the {count} sounds count as deleted. Going on."
   },
-  "log_control_captcha": "Control with {id}: captcha / verification detected -> stopping",
-  "log_control_empty": "Control with {id}: no music data there either ({reason}) -> stopping",
-  "log_done": "done: {fetched} fetched, {failed} saved as errors, {controls} controls",
-  "stop_captcha": "STOP: TikTok shows a verification (captcha). The run ended cleanly, sounds already fetched stay saved. Do not get around it: start again later (for example in a few hours), it continues where it stopped.",
-  "stop_failures": "STOP: {count} pages in a row without music data ({ids}). This looks like a block, not like deleted sounds; these sounds were not saved as errors. Start again later. If the sounds really are deleted, start with --accept-missing.",
-  "stop_failures_control": "STOP: {count} pages in a row without music data ({ids}), and the control sound {control}, which worked before, returns none either. This looks like a block, not like deleted sounds; these sounds were not saved as errors. Start again later. If the sounds really are deleted, start with --accept-missing.",
+  "log_control_captcha": "Checking {id}: captcha / verification detected -> stopping",
+  "log_control_empty": "Checking {id}: no music data there either ({reason}) -> stopping",
+  "log_done": "done: {fetched} looked up, {failed} without data, {controls} checks",
+  "stop_captcha": "STOP: TikTok is asking for a captcha. The sounds looked up so far are saved. Wait a few hours, and don't try to get past the captcha.",
+  "stop_failures": "STOP: {count} pages in a row without music data ({ids}). That looks like TikTok blocking requests, not like deleted sounds, so these sounds will be tried again next time. Start again later. If the sounds really were deleted, start with --accept-missing.",
+  "stop_failures_control": "STOP: {count} pages in a row without music data ({ids}), and the sound {control}, which worked before, returns none either. That looks like TikTok blocking requests, not like deleted sounds, so these sounds will be tried again next time. Start again later. If the sounds really were deleted, start with --accept-missing.",
   "reason_timeout": "timeout",
   "reason_not_loadable": "page could not be loaded",
   "reason_no_json": "response {status} without JSON",

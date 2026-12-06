@@ -1,6 +1,6 @@
 {
   "path_not_found": "Pfad nicht gefunden: {path}",
-  "no_list": "Keine 'FavoriteSoundList' im Export gefunden (Likes and Favorites > Favorite Sounds).",
+  "no_list": "In deinem Export stehen keine gespeicherten Sounds (Likes and Favorites → Favorite Sounds). Prüf, ob du die Daten als JSON angefordert hast und ob auf TikTok Sounds gespeichert sind.",
   "usage": "Aufruf: <export.zip | Ordner | datei.json>",
   "error": "Fehler: {message}",
   "read_count": {

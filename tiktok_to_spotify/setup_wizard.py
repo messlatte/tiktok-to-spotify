@@ -38,13 +38,15 @@ def valid_client_id(text):
 
 
 def saved_client_id(path):
-    if not path.is_file():
-        return None
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith("SPOTIFY_CLIENT_ID="):
-            return line.split("=", 1)[1].strip().strip("\"'") or None
-    return None
+    return spotify_add.client_id_in_file(path)  # the same rule as `add`: the first SPOTIFY_CLIENT_ID= line
+
+
+def _press_enter(input_fn, prompt):
+    try:
+        input_fn(prompt)
+    except EOFError:
+        return False
+    return True
 
 
 def write_client_id(path, client_id):
@@ -113,13 +115,15 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
     if replace:
         step(2, "setup.s2_name")
         output(t("setup.s2_text", url=DASHBOARD))
-        input_fn(t("setup.press_enter_open"))
+        if not _press_enter(input_fn, t("setup.press_enter_open")):
+            return 1
         if open_browser(DASHBOARD) is False:
             output(t("setup.s2_manual", url=DASHBOARD))
 
         step(3, "setup.s3_name")
         output(t("setup.s3_text", redirect=redirect))
-        input_fn(t("setup.press_enter_saved"))
+        if not _press_enter(input_fn, t("setup.press_enter_saved")):
+            return 1
 
         step(4, "setup.s4_name")
         output(t("setup.s4_text"))
@@ -136,7 +140,10 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
     else:
         client_id = existing
     if os.environ.get("SPOTIFY_CLIENT_ID") and os.environ["SPOTIFY_CLIENT_ID"] != client_id:
+        # `add` uses the environment variable, so the test below must use it too (or the login would test an app
+        # that `add` never talks to, and the refresh an hour later fails with invalid_client)
         output(t("setup.env_override", path=env_path.name))
+        client_id = os.environ["SPOTIFY_CLIENT_ID"]
 
     step(5, "setup.s5_name")
     output(t("setup.s5_text", redirect=redirect, command=command))

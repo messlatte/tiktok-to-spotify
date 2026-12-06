@@ -1,22 +1,22 @@
 {
-  "favorites_missing": "Fehler: {path} fehlt. Fang mit deinem TikTok-Datenexport an: tiktok-to-spotify <dein-export.zip>",
+  "favorites_missing": "Fehler: {path} fehlt. Fang mit deinem TikTok-Datenexport an: {command} <dein-export.zip>",
   "start": {
-    "one": "{total} Favorit, {pending} ohne Cache-Datei{flag}",
-    "other": "{total} Favoriten, {pending} ohne Cache-Datei{flag}"
+    "one": "{total} gespeicherter Sound, {pending} noch nachzuschlagen{flag}",
+    "other": "{total} gespeicherte Sounds, {pending} noch nachzuschlagen{flag}"
   },
   "log_ok": "{id}: ok - {title} / {author} (original={original}, spotify={spotify})",
   "log_no_data": "{id}: keine Musikdaten ({reason}) [{count} in Folge]",
   "log_captcha": "{id}: Captcha/Verifizierung erkannt -> Abbruch",
   "log_control_ok": {
-    "one": "Kontrolle mit {id}: TikTok liefert dort Musikdaten -> der {count} Sound gilt als gelöscht, weiter",
-    "other": "Kontrolle mit {id}: TikTok liefert dort Musikdaten -> die {count} Sounds gelten als gelöscht, weiter"
+    "one": "Gegenprobe mit {id}, der vorher klappte: TikTok antwortet dort, also gilt der {count} Sound als gelöscht. Weiter.",
+    "other": "Gegenprobe mit {id}, der vorher klappte: TikTok antwortet dort, also gelten die {count} Sounds als gelöscht. Weiter."
   },
-  "log_control_captcha": "Kontrolle mit {id}: Captcha/Verifizierung erkannt -> Abbruch",
-  "log_control_empty": "Kontrolle mit {id}: auch dort keine Musikdaten ({reason}) -> Abbruch",
-  "log_done": "fertig: {fetched} geholt, {failed} als Fehler gespeichert, {controls} Kontrollen",
-  "stop_captcha": "STOPP: TikTok zeigt eine Verifizierung (Captcha). Der Lauf wurde sauber beendet, bereits geholte Sounds bleiben gespeichert. Nicht umgehen: Starte später (z. B. in einigen Stunden) erneut, es geht dort weiter, wo es aufgehört hat.",
-  "stop_failures": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}). Das sieht nach einer Sperre aus, nicht nach gelöschten Sounds; diese Sounds wurden nicht als Fehler gespeichert. Starte später erneut. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
-  "stop_failures_control": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}), und auch der Kontroll-Sound {control}, der vorher klappte, liefert keine. Das sieht nach einer Sperre aus, nicht nach gelöschten Sounds; diese Sounds wurden nicht als Fehler gespeichert. Starte später erneut. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
+  "log_control_captcha": "Gegenprobe mit {id}: Captcha/Verifizierung erkannt -> Abbruch",
+  "log_control_empty": "Gegenprobe mit {id}: auch dort keine Musikdaten ({reason}) -> Abbruch",
+  "log_done": "fertig: {fetched} nachgeschlagen, {failed} ohne Daten, {controls} Gegenproben",
+  "stop_captcha": "STOPP: TikTok verlangt ein Captcha. Was bisher nachgeschlagen wurde, ist gespeichert. Warte ein paar Stunden und versuch nicht, das Captcha zu umgehen.",
+  "stop_failures": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}). Das sieht nach einer Sperre durch TikTok aus, nicht nach gelöschten Sounds; diese Sounds werden beim nächsten Lauf erneut versucht. Starte später noch mal. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
+  "stop_failures_control": "STOPP: {count} Seiten hintereinander ohne Musikdaten ({ids}), und auch der Sound {control}, der vorher klappte, liefert keine. Das sieht nach einer Sperre durch TikTok aus, nicht nach gelöschten Sounds; diese Sounds werden beim nächsten Lauf erneut versucht. Starte später noch mal. Sind die Sounds wirklich gelöscht, starte mit --accept-missing.",
   "reason_timeout": "Zeitüberschreitung",
   "reason_not_loadable": "Seite nicht ladbar",
   "reason_no_json": "Antwort {status} ohne JSON",

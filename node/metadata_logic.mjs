@@ -14,11 +14,16 @@ export async function captchaDetected(page) {
   return (await page.locator(CAPTCHA_SELECTOR).count()) > 0;
 }
 
+// A sound id is a run of digits. It becomes part of file names (cache, audio, cover), so nothing else may pass.
+export const SOUND_ID_RE = /^\d{1,25}$/;
+export const validId = (id) => SOUND_ID_RE.test(String(id));
+
 // The answer of /api/music/detail/ -> our cache entry, or null when it holds no music object.
+// The caller compares entry.id with the id it asked for and drops the answer if they differ.
 export function buildEntry(id, response) {
   const info = response?.musicInfo;
   const m = info?.music;
-  if (!m || typeof m !== "object" || !m.id) return null;
+  if (!m || typeof m !== "object" || !m.id || !validId(m.id)) return null;
   const dsp = m.tt2dsp?.tt_to_dsp_song_infos ?? [];
   const ids = (platform) => dsp.filter((i) => i.platform === platform && i.song_id).map((i) => String(i.song_id));
   return {
@@ -38,8 +43,10 @@ export function buildEntry(id, response) {
 }
 
 // Resuming: only ids that have no cache file yet (a file holding an "error" counts as present).
+// Ids that are not plain digits (a hand-edited favorites.json) are skipped.
 export function pendingIds(favorites, cacheDir, refetch = false) {
-  return favorites.map((f) => String(f.music_id)).filter((id) => refetch || !fs.existsSync(path.join(cacheDir, `${id}.json`)));
+  return favorites.map((f) => String(f.music_id)).filter(validId)
+    .filter((id) => refetch || !fs.existsSync(path.join(cacheDir, `${id}.json`)));
 }
 
 // Timeout: exactly one retry.

@@ -25,7 +25,7 @@ from . import i18n
 from .i18n import t
 from .paths import ROOT, data_dir, read_json, user_state_dir
 
-COMMAND = "tiktok-to-spotify"
+COMMAND = i18n.COMMAND
 COMMANDS = ("run", "review", "add", "setup", "login", "status", "check")
 NODE_SCRIPT = ROOT / "node" / "tiktok_metadata.mjs"
 MIN_NODE = 18
@@ -152,8 +152,6 @@ def cmd_run(args):
             if code == 2:
                 print(t("cli.resume_hint", command=COMMAND, path=args.export), file=sys.stderr)
             return code
-    c = counts(read_json(data_dir() / "classification.json", []))
-    print("\n" + t("cli.result", **c))
     launcher_args = [py, "-m", "tiktok_to_spotify.launcher"]
     if args.port:
         launcher_args += ["--port", str(args.port)]
@@ -252,7 +250,7 @@ def cmd_status(args, out=print):
         out(t("cli.status_not_classified", command=COMMAND))
         return 0
     c = counts(classification)
-    out(t("cli.result", **c))
+    out(t("classify.summary", total=len(classification), **c))
     decisions = read_json(data / "decisions.json", {}) or {}
     decided = sum(1 for v in decisions.values() if isinstance(v, dict) and v.get("action") in ("add", "skip"))
     out(t("cli.status_decided", count=decided, total=c["check"] + c["unknown"]))

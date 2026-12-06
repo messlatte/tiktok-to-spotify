@@ -142,6 +142,23 @@ class LauncherTest(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertIsNone(bystander.poll(), "a process was killed although the port is not ours")
 
+    def test_stop_with_a_pid_file_of_another_process_kills_nothing(self):
+        # our server answers on the port, but the pid file names another process (stale file, reused pid,
+        # or our server of another data folder): neither the bystander nor the server may be killed
+        port = free_port()
+        _, p = self.start_server(port)
+        self.assertEqual(launcher.server_pid(port), p.pid)
+        bystander = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+        self.processes.append(bystander)
+        (self.data / "review-server.pid").write_text(str(bystander.pid), encoding="ascii")
+        code, message = launcher.stop(port)
+        self.assertEqual(code, 1)
+        self.assertIn(f"(pid {p.pid}) belongs to another data folder", message)
+        time.sleep(0.3)
+        self.assertIsNone(bystander.poll(), "the process named in the pid file was killed")
+        self.assertIsNone(p.poll(), "the server was killed although the pid file does not name it")
+        self.assertTrue(launcher.is_running(port))
+
     def test_stop_without_pid_file_says_so(self):
         port = free_port()
         _, p = self.start_server(port)

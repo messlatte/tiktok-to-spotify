@@ -25,7 +25,6 @@
   "export_not_found": "Not found: {path}",
   "export_how": "To get your export, open TikTok and go to Profile → ☰ → Settings and privacy → Account → Download your data. Choose JSON as the file format and request the data. TikTok can take a few hours or days to prepare it; then download the file there and pass it to this tool.",
   "resume_hint": "Run the same command again later. It continues where it stopped: {command} {path}",
-  "result": "Exact matches: {exact} · your call: {check} · no song info: {unknown} · unavailable: {unavailable}",
   "after_run": "Go through the review page. When you're done: {command} add\n(To open the page again later: {command} review)",
   "no_page_yet": "There's no review page yet. Run `{command} <your-export.zip>` first.",
   "add_needs_setup": "To add songs you need your own Spotify app. Setting it up takes about five minutes and is needed only once.",

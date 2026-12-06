@@ -247,7 +247,8 @@ class PlaylistTest(RunBase):
         self.assertIn("DRY RUN", self.out)
         self.assertIn(f"Song 2 → {sid(2)}", self.out)
         self.assertNotIn(f"Song 1 → {sid(1)}", self.out)  # already in the playlist
-        self.assertIn("added 0, already in the playlist 1", self.out)
+        self.assertIn("Already in the playlist: 1. Would add: 2.", self.out)
+        self.assertNotIn("Summary", self.out)  # "added 0" after "Would add: 1" would read like a failure
 
     def test_dry_run_without_playlist_creates_nothing(self):
         self.classification(1)
@@ -329,7 +330,7 @@ class ErrorTest(RunBase):
         self.assertEqual(len(renewed), 1)
         self.assertEqual(len(self.fake.calls("GET", "/me/playlists")), 2)
         self.assertIn("401", self.err)
-        self.assertIn("tiktok-to-spotify login", self.err)
+        self.assertIn(f"{i18n.COMMAND} login", self.err)
         self.assertNotIn("Traceback", self.err)
         self.assertEqual(self.writes()[1:], [])  # only the token call, nothing written
 
@@ -346,7 +347,7 @@ class ErrorTest(RunBase):
         self.fake.queued[("POST", "/api/token")] = [
             (400, {}, {"error": "invalid_grant", "error_description": "Refresh token revoked"})]
         self.assertEqual(self.run_main("--apply"), 1)
-        self.assertIn("tiktok-to-spotify login", self.err)
+        self.assertIn(f"{i18n.COMMAND} login", self.err)
         self.assertIn("invalid_grant", self.err)
 
     def test_other_4xx_5xx_stops(self):
@@ -730,14 +731,65 @@ class PlaylistChoiceTest(RunBase):
         self.assertEqual(len(self.fake.calls("POST", "/me/playlists")), 1)
 
 
-class MessageTest(RunBase):
-    def test_created_says_not_shown_on_profile(self):
+class PlaylistNameTest(RunBase):
+    """--playlist picks the playlist by name; without it the stored playlist stays in use, even when renamed."""
+
+    def stored(self):
+        return json.loads((self.data / "playlist.json").read_text(encoding="utf-8"))
+
+    def test_other_name_never_writes_into_the_stored_playlist(self):
         self.classification(1)
         self.token()
         self.assertEqual(self.run_main("--apply"), 0, self.err)
-        self.assertIn("(not shown on your profile)", self.out)
-        self.assertIn(f"Created the playlist “{PLAYLIST}”", self.out)
-        self.assertNotIn("private", self.out)
+        first = self.stored()["id"]
+        self.assertEqual(self.fake.items[first], [sid(1)])
+        self.classification(2)
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 0, self.err)
+        created = self.fake.calls("POST", "/me/playlists")
+        self.assertEqual([c["body"]["name"] for c in created], [PLAYLIST, "Road trip"])
+        self.assertEqual(self.fake.items[first], [sid(1)], "the first playlist got songs meant for another one")
+        self.assertEqual(self.stored()["name"], "Road trip")
+        second = self.stored()["id"]
+        self.assertNotEqual(second, first)
+        self.assertIn(f"Created the playlist “Road trip”", self.out)
+        # no --playlist: the last one used stays the target, nothing new is created
+        self.classification(3)
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        self.assertEqual(len(self.fake.calls("POST", "/me/playlists")), 2)
+        self.assertEqual(self.fake.items[first], [sid(1)])
+        self.assertIn(sid(3), self.fake.items[second])
+
+    def test_stored_playlist_renamed_in_spotify_is_still_used_under_its_new_name(self):
+        self.classification(1)
+        self.token()
+        self.fake.playlists = [self.own_playlist("P", name="Renamed in Spotify")]
+        self.fake.items["P"] = []
+        (self.data / "playlist.json").write_text(json.dumps({"id": "P", "name": PLAYLIST}), encoding="utf-8")
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        self.assertEqual(self.fake.items["P"], [sid(1)])
+        self.assertEqual(self.fake.calls("POST", "/me/playlists"), [])
+        self.assertEqual(self.stored(), {"id": "P", "name": "Renamed in Spotify"})
+
+    def test_same_name_as_stored_keeps_the_stored_id(self):
+        self.classification(1)
+        self.token()
+        self.fake.playlists = [self.own_playlist("OLD", name="Road trip"), self.own_playlist("STORED", name="Road trip")]
+        self.fake.items["OLD"], self.fake.items["STORED"] = [], []
+        (self.data / "playlist.json").write_text(json.dumps({"id": "STORED", "name": "Road trip"}), encoding="utf-8")
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 0, self.err)
+        self.assertEqual(self.fake.items["STORED"], [sid(1)])
+        self.assertEqual(self.fake.items["OLD"], [])
+
+
+class MessageTest(RunBase):
+    def test_created_says_who_can_open_it(self):
+        # public:false only keeps it off the profile; anyone with the link can still open it
+        self.classification(1)
+        self.token()
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        self.assertIn(f"Created the playlist “{PLAYLIST}”. Anyone with its link can open it", self.out)
+        self.assertIn("“Make private”", self.out)
+        self.assertNotIn("also shows it on your profile", self.out)
 
     def test_spotify_creates_it_public_anyway_says_so_and_names_the_button(self):
         # Live 2026-12-06: POST /me/playlists with "public": false came back as public=True; a PUT changed nothing.
@@ -745,18 +797,17 @@ class MessageTest(RunBase):
         self.classification(1)
         self.token()
         self.assertEqual(self.run_main("--apply"), 0, self.err)
-        self.assertIn("(not shown on your profile)", self.out)
-        self.assertIn("made it public anyway", self.out)
+        self.assertIn("Spotify also shows it on your profile, although the tool asked it not to", self.out)
         self.assertIn("“Make private”", self.out)
         # second run creates nothing and does not repeat the warning
         self.assertEqual(self.run_main("--apply"), 0, self.err)
-        self.assertNotIn("public anyway", self.out)
+        self.assertNotIn("also shows it on your profile", self.out)
 
     def test_dry_run_without_playlist_says_so_too(self):
         self.classification(1)
         self.token()
         self.assertEqual(self.run_main(), 0, self.err)
-        self.assertIn("not shown on your profile", self.out)
+        self.assertIn(f"The playlist “{PLAYLIST}” doesn't exist yet; it will be created when you add the songs.", self.out)
         self.assertNotIn("private", self.out)
 
 
@@ -940,8 +991,8 @@ class GermanTest(RunBase):
         self.assertEqual(self.run_main("--apply"), 0, self.err)
         created = self.fake.calls("POST", "/me/playlists")
         self.assertEqual(created[0]["body"]["name"], "TikTok Favoriten")
-        self.assertIn("(nicht im Profil sichtbar)", self.out)
-        self.assertNotIn("privat", self.out)
+        self.assertIn("Playlist „TikTok Favoriten“ angelegt. Wer den Link hat, kann sie öffnen", self.out)
+        self.assertNotIn("Spotify zeigt sie außerdem", self.out)
         self.assertEqual(self.run_main("--apply"), 0, self.err)
         self.assertIn("hinzugefügt 0, schon in der Playlist 2", self.out)
 
@@ -951,7 +1002,7 @@ class GermanTest(RunBase):
         self.classification(1)
         self.token()
         self.assertEqual(self.run_main("--apply"), 0, self.err)
-        self.assertIn("trotzdem öffentlich angelegt", self.out)
+        self.assertIn("Spotify zeigt sie außerdem in deinem Profil", self.out)
         self.assertIn("„Auf privat umstellen“", self.out)
 
     def test_language_from_environment(self):

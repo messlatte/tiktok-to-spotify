@@ -7,6 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const LANGUAGES = ["en", "de"];
+// How the user starts the tool from the repository folder (README: Install); texts use {command}.
+export const COMMAND = process.platform === "win32" ? ".\\tiktok-to-spotify.cmd" : "./tiktok-to-spotify";
 const LOCALES = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "tiktok_to_spotify", "locales");
 const catalogs = {};
 
@@ -53,6 +55,7 @@ export function language() { return current || (current = detectLanguage()); }
 
 // t("metadata.stop_captcha", { count: 3 }): {name} placeholders; {one, other} objects are picked by count.
 export function t(key, params = {}, lang = language()) {
+  params = { command: COMMAND, ...params };
   let value = catalog(lang)[key];
   if (value === undefined && lang !== "en") value = catalog("en")[key];
   if (value === undefined) return key;

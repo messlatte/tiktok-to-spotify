@@ -129,7 +129,7 @@ class WizardTest(unittest.TestCase):
         for n in range(1, 6):
             self.assertIn(f"Step {n} of 5", self.out)
         self.assertIn("It works", self.out)
-        self.assertIn("tiktok-to-spotify add", self.out)
+        self.assertIn(f"{i18n.COMMAND} add", self.out)
         self.assertEqual(len(self.fake.calls("GET", "/me/playlists")), 1)
         self.assertTrue((self.data / "spotify_token.json").is_file())
 
@@ -154,9 +154,18 @@ class WizardTest(unittest.TestCase):
         self.assertEqual(self.env_file.read_text(encoding="utf-8"), "KEEP=1\nSPOTIFY_CLIENT_ID=" + HEX + "\n")
 
     def test_environment_variable_wins_and_is_named(self):
+        # the test login uses the id that `add` will use later: the one from the environment
         os.environ["SPOTIFY_CLIENT_ID"] = OTHER
-        self.assertEqual(self.run_wizard(["y", "", "", HEX]), 0, self.out)
+        with mock.patch.object(fake_spotify, "CLIENT_ID", OTHER):
+            self.assertEqual(self.run_wizard(["y", "", "", HEX]), 0, self.out)
         self.assertIn("environment variable SPOTIFY_CLIENT_ID is set", self.out)
+        self.assertNotIn(OTHER, self.out)
+        self.assertEqual(setup_wizard.saved_client_id(self.env_file), HEX)  # the typed id is still saved
+
+    def test_environment_variable_is_what_the_test_checks(self):
+        # the fake accepts only HEX; the environment says OTHER -> the test must fail, not pass with the file's id
+        os.environ["SPOTIFY_CLIENT_ID"] = OTHER
+        self.assertEqual(self.run_wizard(["y", "", "", HEX]), 1, self.out)
         self.assertNotIn(OTHER, self.out)
 
     def test_403_explains_premium_and_account(self):

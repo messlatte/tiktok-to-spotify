@@ -83,16 +83,24 @@ class PageTest(unittest.TestCase):
 
     def test_footer_names_the_command(self):
         h = page.build_page([])
-        self.assertIn("<code>tiktok-to-spotify add</code>", h)
-        self.assertIn("<code>tiktok-to-spotify add --apply</code>", h)
-        self.assertRegex(h, r"<code>tiktok-to-spotify add</code> <span[^>]*>\(dry run\), then</span> <code>tiktok-to-spotify add --apply</code>")
+        code = html.escape(i18n.COMMAND)
+        self.assertRegex(h, r"When you&#x27;re done, run</span> <code>" + re.escape(code) + r" add</code> "
+                            r"<span[^>]*>in the terminal\. It shows the list first and asks before it adds anything\.</span>")
+        self.assertNotIn("--apply", h)
         self.assertNotIn("not built yet", h)
+
+    def test_embedded_texts_name_the_command_of_this_platform(self):
+        h = page.build_page([])
+        catalogs = json.loads(re.search(r'<script type="application/json" id="i18n">(.*?)</script>', h).group(1))
+        self.assertNotIn("{command}", json.dumps(catalogs, ensure_ascii=False))
+        self.assertIn(i18n.COMMAND, catalogs["en"]["page.banner_server_down"])
+        self.assertIn(i18n.COMMAND, catalogs["de"]["page.banner_server_down"])
 
     def test_page_in_german_server_side(self):
         h = page.build_page([{"music_id": "1", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False),
                               "candidate": _c(SID)}], lang="de")
         self.assertIn('<html lang="de">', h)
-        self.assertIn("Wird automatisch hinzugefügt (1:1 gleich)", h)
+        self.assertIn("Wird automatisch hinzugefügt (exakter Treffer)", h)
         self.assertIn("Doch nicht", h)
         self.assertIn('data-lang="de" aria-pressed="true"', h)
 
@@ -129,7 +137,7 @@ class SortingTest(unittest.TestCase):
         self.assertEqual(_card_ids(h, 'data-i18n="page.decide_title"', 'data-i18n="page.no_song_title"'),
                          ["b", "d", "e", "a", "c", "f", "g"])
         for heading in ("Very likely the same", "Uploaded by the artist", "Same title, version open",
-                        "TikTok recognises the song, version open", "Probably another version", "No suggestion",
+                        "TikTok recognizes the song, version open", "Probably another version", "No suggestion",
                         "Spotify song already in the playlist"):
             self.assertIn(heading, h)
         # 7 cards, one is already done

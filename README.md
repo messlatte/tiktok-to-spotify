@@ -6,9 +6,10 @@ You saved hundreds of sounds on TikTok and want the songs behind them in a Spoti
 Spotify for the title and take the first hit, which is often a different recording: a slowed version when you saved
 the sped-up one, or a remix of the original.
 
-This tool adds a song by itself only when it is the same recording. That means TikTok links the sound to a Spotify
-track, and title, version and artist match. For every other sound you listen to the TikTok clip next to the Spotify
-suggestion on a local page and decide. Nothing goes into your playlist until you have seen the list and said yes.
+This tool adds a song by itself only when everything points to the same recording: it is an official TikTok sound
+that TikTok links to a Spotify track, the titles match including the version, and at least one artist is the same.
+For every other sound you listen to the TikTok clip next to the Spotify suggestion on a local page and decide.
+Nothing goes into your playlist until you have seen the list and said yes.
 
 ## Before you start: the risks
 
@@ -18,8 +19,8 @@ software that TikTok has not approved (section 4.5 in the EEA version of July 20
 differently). Using this tool breaks that rule, and TikTok could block your IP address for a while. You use it at
 your own risk.
 
-The tool also reads the public Spotify page of each suggested track, one page per second. Spotify's rules for users
-also forbid collecting information from Spotify by automated means.
+The tool also reads the public Spotify page of each suggested track, one page per second. Spotify's User Guidelines
+forbid crawling and scraping Spotify to collect information, so this part breaks a rule too.
 
 The tool doesn't log in to TikTok, doesn't use your cookies, doesn't hide that it is a headless browser and doesn't
 solve captchas. If TikTok shows a captcha, the run stops. Start it again a few hours later and it carries on where it
@@ -69,9 +70,10 @@ has. When it's done, the review page opens in your browser.
 
 The page runs on your computer only (`http://127.0.0.1:8765`). Exact matches are at the top and go in unless you
 press "Not this one". Below them, the sounds you decide on are sorted into groups, with the likely matches first.
-Play the TikTok clip, load the Spotify player next to it, then choose Add or Skip. If you know the right song, paste
-its Spotify link. Each choice is saved right away, so you can close the page and come back later with
-`./tiktok-to-spotify review`.
+Play the TikTok clip, click "Play Spotify preview" next to it, then choose Add or Skip. If you know the right song,
+paste its Spotify link. Each choice is saved right away, so you can close the page and come back later with
+`./tiktok-to-spotify review`. You can also double-click "Open review page.cmd" (Windows) or
+"Open review page.command" (macOS).
 
 ### 3. Set up your Spotify app (once)
 
@@ -79,8 +81,8 @@ its Spotify link. Each choice is saved right away, so you can close the page and
 ./tiktok-to-spotify setup
 ```
 
-The setup has five steps and checks each one before it moves on: Premium, the developer dashboard, creating the app
-with the exact redirect address, pasting the Client ID, and a test login.
+The setup has five steps: Premium, the developer dashboard, creating the app with the exact redirect address, pasting
+the Client ID (the tool checks that it has the right form) and a test login that checks the whole setup.
 
 ### 4. Add the songs
 
@@ -89,11 +91,14 @@ with the exact redirect address, pasting the Client ID, and a test login.
 ```
 
 First you get a dry run that shows which songs would go into which playlist. Nothing is written until you answer
-yes. The playlist is called "TikTok favorites" (change it with `--playlist "Name"`). Songs that are already in it, or
-that an earlier run added, are not added again.
+yes. Songs that are already in the playlist, or that an earlier run added, are not added again.
 
-Spotify sometimes creates a new playlist as public even though the tool asks for a private one. If that happens, the
-tool tells you. Open the playlist in Spotify and choose "Make private".
+The playlist is called "TikTok favorites". Use `--playlist "Name"` for another one. After that the tool keeps adding
+to the playlist it used last, even if you rename it in Spotify.
+
+The tool asks Spotify to keep the new playlist off your profile. Apps can't create a fully private playlist, though:
+anyone with the link can open it. To change that, open the playlist in Spotify and choose "Make private". If Spotify
+shows it on your profile anyway, the tool tells you.
 
 ## Commands
 
@@ -102,7 +107,7 @@ tool tells you. Open the playlist in Spotify and choose "Make private".
 | `./tiktok-to-spotify <export>` | Read the export, look up every sound, sort them and open the review page |
 | `./tiktok-to-spotify review` | Open the review page again (`--stop` ends its background server) |
 | `./tiktok-to-spotify setup` | Set up your own Spotify app, step by step |
-| `./tiktok-to-spotify add` | Show what would be added, then add it after you confirm (`--apply` skips the question, `--max N` limits the number) |
+| `./tiktok-to-spotify add` | Show what would be added, then add it after you confirm (`--apply` skips the question, `--max N` limits the number, `--playlist "Name"` picks another playlist) |
 | `./tiktok-to-spotify login` | Log in to Spotify again |
 | `./tiktok-to-spotify status` | Show what's done and what comes next |
 | `./tiktok-to-spotify check` | Check Python, Node.js, Playwright and the browser |
@@ -129,8 +134,9 @@ can't end up in a commit by accident:
 The Client ID of your Spotify app goes into `.env`, which git ignores as well. The login uses PKCE, so there is no
 client secret to keep safe.
 
-The tool connects to tiktok.com (one sound page at a time), open.spotify.com (the suggested tracks) and the Spotify
-Web API (your login and your playlist). The review page loads the Spotify player only when you click it.
+The tool connects to tiktok.com and TikTok's media servers (one sound page with its clip and cover at a time),
+open.spotify.com (the suggested tracks), and Spotify's login and Web API (your playlist). The review page loads the
+Spotify player only when you click it.
 
 ## Tests
 
@@ -142,7 +148,7 @@ npm test
 
 The tests run against local fakes of TikTok and Spotify and never contact the real services.
 
-## Licence
+## License
 
 MIT, see [LICENSE](LICENSE). Parts of the export reader come from SoundCache (MIT); details are in
 [THIRD_PARTY.md](THIRD_PARTY.md).

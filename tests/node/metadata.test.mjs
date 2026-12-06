@@ -8,7 +8,7 @@ import path from "node:path";
 import http from "node:http";
 import { spawn } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { captchaDetected, buildEntry, pendingIds, fetchWithRetry, processAll, stopMessage, EXIT_STOP } from "../../node/metadata_logic.mjs";
+import { captchaDetected, buildEntry, pendingIds, fetchWithRetry, processAll, stopMessage, EXIT_STOP, validId } from "../../node/metadata_logic.mjs";
 import { launchBrowser } from "../../node/browser.mjs";
 import { setLanguage } from "../../node/i18n.mjs";
 
@@ -139,7 +139,7 @@ test("three empty pages, the control sound is empty too: stop like a block, noth
   assert.equal(r.stop, "failures");
   assert.equal(r.controlId, "1");
   assert.deepEqual(Object.keys(saved), ["1"]);
-  assert.match(stopMessage(r), /STOP: 3 pages in a row.*control sound 1/);
+  assert.match(stopMessage(r), /STOP: 3 pages in a row.*the sound 1, which worked before, returns none/);
 });
 
 test("control sound shows a captcha: stop because of the captcha", async () => {
@@ -196,6 +196,17 @@ test("resuming: existing cache files (error entries too) are skipped, --refetch 
   const fav = [{ music_id: "1" }, { music_id: "2" }, { music_id: "3" }];
   assert.deepEqual(pendingIds(fav, dir), ["3"]);
   assert.deepEqual(pendingIds(fav, dir, true), ["1", "2", "3"]);
+});
+
+// ---------- Sound ids end up in file names ----------
+test("sound ids: only plain digits pass; others are skipped and never become a file name", () => {
+  assert.deepEqual(["7123456789", "1", "1".repeat(25)].map(validId), [true, true, true]);
+  assert.deepEqual(["", "1".repeat(26), "12a", "../12", "12\n", " 12", "12/../../x", "-1"].map(validId), Array(8).fill(false));
+  const dir = tmp();
+  const fav = [{ music_id: "../../evil" }, { music_id: "12\n" }, { music_id: 7 }, { music_id: null }];
+  assert.deepEqual(pendingIds(fav, dir), ["7"]);
+  assert.equal(buildEntry("9", { musicInfo: { music: { id: "../9", title: "T" } } }), null, "an id with a path in TikTok's answer is dropped");
+  assert.equal(buildEntry("9", { musicInfo: { music: { id: "9\n", title: "T" } } }), null);
 });
 
 // ---------- Retry on timeout ----------
@@ -294,7 +305,7 @@ test("end to end: normal pages are saved, audio lands in <data>/audio, the secon
     const before = hits.filter((u) => u.includes("/music/x-")).length;
     const r2 = await l.start();
     assert.equal(r2.code, 0, r2.out + r2.err);
-    assert.match(r2.out, /0 without a cache file/);
+    assert.match(r2.out, /0 still to look up/);
     assert.equal(hits.filter((u) => u.includes("/music/x-")).length, before, "the second run must not fetch a page");
   } finally { server.close(); }
 });
@@ -305,7 +316,7 @@ test("end to end: captcha page -> exit 2 and the stop message, nothing saved", a
     const l = run("captcha", port, ["111", "222", "333"]);
     const r = await l.start();
     assert.equal(r.code, 2, r.out + r.err);
-    assert.match(r.err, /STOP: TikTok shows a verification/);
+    assert.match(r.err, /STOP: TikTok is asking for a captcha/);
     assert.equal(fs.readdirSync(path.join(l.data, "tiktok")).length, 0);
     assert.equal(hits.filter((u) => u.includes("/music/x-")).length, 1, "no further page after the captcha");
   } finally { server.close(); }
@@ -317,9 +328,9 @@ test("end to end with TTS_LANG=de: captcha page -> exit 2 and the German stop me
     const l = run("captcha", port, ["111", "222"], "de");
     const r = await l.start();
     assert.equal(r.code, 2, r.out + r.err);
-    assert.match(r.err, /STOPP: TikTok zeigt eine Verifizierung \(Captcha\)/);
+    assert.match(r.err, /STOPP: TikTok verlangt ein Captcha/);
     assert.match(r.out, /111: Captcha\/Verifizierung erkannt/);
-    assert.match(r.out, /2 Favoriten, 2 ohne Cache-Datei/);
+    assert.match(r.out, /2 gespeicherte Sounds, 2 noch nachzuschlagen/);
   } finally { server.close(); }
 });
 
@@ -343,7 +354,7 @@ test("end to end: three deleted sounds in a row (statusCode 10219), control soun
     const l = run("mixed", port, ["111", "911", "922", "933", "444"]);
     const r = await l.start();
     assert.equal(r.code, 0, r.out + r.err);
-    assert.match(r.out, /Control with 111: TikTok returns music data there/);
+    assert.match(r.out, /Checking 111, which worked before: TikTok answers there/);
     for (const id of ["911", "922", "933"]) {
       const e = JSON.parse(fs.readFileSync(path.join(l.data, "tiktok", `${id}.json`), "utf-8"));
       assert.equal(e.error, "no_music_data");
@@ -362,7 +373,7 @@ test("end to end: after the first sound TikTok returns nothing any more, not eve
     const l = run("block", port, ["111", "222", "333", "444", "555"]);
     const r = await l.start();
     assert.equal(r.code, 2, r.out + r.err);
-    assert.match(r.err, /STOP: 3 pages in a row.*control sound 111/);
+    assert.match(r.err, /STOP: 3 pages in a row.*the sound 111, which worked before, returns none/);
     assert.deepEqual(fs.readdirSync(path.join(l.data, "tiktok")), ["111.json"]);
   } finally { server.close(); }
 });

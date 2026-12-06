@@ -1,4 +1,4 @@
 {
-  "favorites_missing": "Fehler: favorites.json fehlt. Fang mit deinem TikTok-Datenexport an: tiktok-to-spotify <dein-export.zip>",
-  "summary": "Einordnung: exakt {exact}, prüfen {check}, unbekannt {unknown}, fehler {unavailable} (gesamt {total})"
+  "favorites_missing": "Fehler: favorites.json fehlt. Fang mit deinem TikTok-Datenexport an: {command} <dein-export.zip>",
+  "summary": "Exakte Treffer: {exact} · du entscheidest: {check} · ohne Songangabe: {unknown} · nicht ladbar: {unavailable} (gesamt {total})"
 }
