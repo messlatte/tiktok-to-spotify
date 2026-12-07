@@ -26,7 +26,7 @@ from pathlib import Path
 
 from . import i18n, pipeline
 from .i18n import t
-from .paths import checkout_dir, data_dir, read_json, user_state_dir
+from .paths import ROOT, checkout_dir, data_dir, read_json, user_state_dir
 
 COMMAND = i18n.COMMAND
 COMMANDS = ("run", "review", "add", "setup", "login", "status", "check")
@@ -101,7 +101,7 @@ def check_prerequisites(with_browser=False, out=print):
 
 def _step(number, total, name, command, env):
     print("\n" + t("cli.step", number=number, total=total, name=name), flush=True)
-    r = subprocess.run(command, cwd=checkout_dir(), env=env)
+    r = subprocess.run(command, cwd=ROOT, env=env)
     if r.returncode != 0:
         print("\n" + t("cli.step_failed", name=name, code=r.returncode), file=sys.stderr)
     return r.returncode
@@ -171,7 +171,7 @@ def cmd_review(args):
         command.append("--stop")
     if args.no_browser:
         command.append("--no-browser")
-    return subprocess.run(command, cwd=checkout_dir(), env=_env()).returncode
+    return subprocess.run(command, cwd=ROOT, env=_env()).returncode
 
 
 def cmd_add(args, input_fn=input, settings=None):
@@ -257,7 +257,40 @@ def cmd_login(args, settings=None):
     return spotify_add.main(["--login"], **settings)
 
 
+def places():
+    """Where settings and data are read from and written to, and the other candidates that exist but are ignored:
+    (settings file in use, [settings files not used], data folder in use, [data folders not used]). Only looks
+    whether they exist, never at what is in them."""
+    from . import spotify_add
+
+    def same(a, b):
+        return a.resolve() == b.resolve()
+
+    used_env, used_data = spotify_add.env_file(), data_dir()
+    checkout = checkout_dir()
+    settings = [user_state_dir() / "settings.env"] + ([checkout / ".env"] if checkout else [])
+    folders = [user_state_dir() / "data"] + ([checkout / "data"] if checkout else [])
+    return (used_env, [p for p in settings if not same(p, used_env) and p.is_file()],
+            used_data, [p for p in folders if not same(p, used_data) and p.is_dir()])
+
+
+def show_places(out=print):
+    used_env, other_env, used_data, other_data = places()
+    out(t("cli.places_settings", path=used_env))
+    for path in other_env:
+        out(t("cli.places_ignored", path=path))
+    out(t("cli.places_data", path=used_data))
+    for path in other_data:
+        out(t("cli.places_ignored", path=path))
+
+
 def cmd_status(args, out=print):
+    code = _status(args, out)
+    show_places(out)
+    return code
+
+
+def _status(args, out=print):
     from . import spotify_add
 
     data = data_dir()
@@ -318,6 +351,7 @@ def cmd_check(args):
         print(t("cli.check_spotify_configured"))
     except spotify_add.SpotifyError:
         print(t("cli.check_spotify_missing", command=COMMAND))
+    show_places()
     print(t("cli.check_ok") if ok else t("cli.check_failed"))
     return 0 if ok else 1
 

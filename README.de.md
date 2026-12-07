@@ -40,24 +40,47 @@ Das Projekt gehört weder zu TikTok noch zu Spotify.
   laufen. Eine gemeinsame App für alle geht nicht, weil eine App im Development Mode höchstens fünf Nutzer haben
   darf. Die Einrichtung führt dich durch das Anlegen deiner App, das dauert etwa fünf Minuten. Willst du nur eine
   Liste und speicherst die Songs selbst, brauchst du weder Premium noch eine Entwickler-App.
-- Python 3.9 oder neuer und Node.js 18 oder neuer.
-- Google Chrome oder den Browser, den Playwright installiert (`npx playwright install chromium`).
+- Python 3.10 oder neuer. Lade es von [python.org/downloads](https://www.python.org/downloads/) herunter. Unter
+  Windows setzt du im Installationsprogramm den Haken bei „Add python.exe to PATH“.
+- Google Chrome oder Microsoft Edge. Die meisten Rechner haben einen von beiden. Hast du keinen, installiert ein
+  einzelner Befehl einen Browser für das Tool (siehe Installieren).
 
 Es läuft unter Windows, macOS und Linux.
 
 ## Installieren
 
+Öffne ein Terminal (unter Windows „Terminal“ oder „Eingabeaufforderung“ aus dem Startmenü, am Mac „Terminal“) und
+gib diese eine Zeile ein:
+
+```sh
+pip install tiktok-to-spotify
+```
+
+Danach startest du das Tool mit `tiktok-to-spotify <dein-export.zip>`. Sagt dein System, `pip` sei unbekannt, nimm
+`python -m pip install tiktok-to-spotify` (unter Windows `py -m pip install tiktok-to-spotify`).
+
+`tiktok-to-spotify check` zeigt dir, ob Python, Playwright und ein Browser da sind. Findet es keinen Browser, führ
+einmal den Befehl aus, den es ausgibt. Er lautet `python -m playwright install chromium`, mit dem Pfad des Python, das
+das Tool startet.
+
+Später aktualisierst du mit `pip install --upgrade tiktok-to-spotify` und entfernst das Tool mit
+`pip uninstall tiktok-to-spotify`.
+
+In den Beispielen unten steht `./tiktok-to-spotify`. Nach `pip install` gibst du stattdessen `tiktok-to-spotify` ein.
+Arbeitest du aus einem Projektordner (siehe unten) unter Windows, schreibst du `.\tiktok-to-spotify.cmd`.
+
+### Aus dem Quellcode
+
+Klone das Projekt oder lade die ZIP-Datei von GitHub herunter und entpacke sie. Installiere es dann aus seinem
+Ordner:
+
 ```sh
 git clone https://github.com/messlatte/tiktok-to-spotify.git
 cd tiktok-to-spotify
-npm install
-./tiktok-to-spotify check
+pip install -e .
 ```
 
-Unter Windows schreibst du `.\tiktok-to-spotify.cmd` überall dort, wo in dieser Anleitung `./tiktok-to-spotify`
-steht.
-
-`check` zeigt dir, ob Python, Node.js, Playwright und ein Browser da sind.
+Eine vorhandene `.env`-Datei und ein vorhandener Ordner `data` im Projektordner werden weiter benutzt.
 
 ## Benutzen
 
@@ -103,7 +126,7 @@ Bei 1 und 2 zeigt dir das Tool die Liste und fragt, bevor es etwas speichert. `a
 
 Bei 1 und 2 folgen fünf Schritte: Premium, das Entwickler-Dashboard, das Anlegen der App mit der genauen
 Redirect-Adresse, das Einfügen der Client-ID (das Tool prüft, ob sie die richtige Form hat) und eine Test-Anmeldung,
-die die ganze Einrichtung prüft. Deine Wahl steht danach als `SAVE_TO` in `.env` (`liked`, `playlist` oder `show`).
+die die ganze Einrichtung prüft. Deine Wahl steht danach als `SAVE_TO` in deiner Einstellungsdatei (`liked`, `playlist` oder `show`).
 Willst du sie ändern, führ `setup` noch mal aus. Die Test-Anmeldung holt dann die Rechte, die deine neue Wahl braucht
 (Lieblingssongs und Playlists brauchen verschiedene).
 
@@ -141,7 +164,7 @@ aber nicht anlegen: Wer den Link hat, kann sie öffnen. Willst du das ändern, �
 | `./tiktok-to-spotify add` | Zeigen, was hinzugefügt würde, und es nach deiner Zustimmung hinzufügen (`--apply` fragt nicht nach, `--max N` begrenzt die Anzahl, `--playlist "Name"` fügt für diesen Lauf zu einer Playlist hinzu). Bei „Nur anzeigen“ gibt es die Liste mit Links aus |
 | `./tiktok-to-spotify login` | Neu bei Spotify anmelden |
 | `./tiktok-to-spotify status` | Zeigen, was erledigt ist und was als Nächstes kommt |
-| `./tiktok-to-spotify check` | Python, Node.js, Playwright und den Browser prüfen |
+| `./tiktok-to-spotify check` | Python, Playwright und den Browser prüfen und zeigen, welche Einstellungsdatei und welcher Datenordner gelten |
 
 Optionen für den ersten Befehl: `--refetch` schlägt jeden Sound neu nach, `--accept-missing` läuft auch nach drei
 Sounds ohne Daten in Folge weiter (wenn sie wirklich gelöscht sind), und `--no-browser` öffnet die Seite nicht.
@@ -154,16 +177,21 @@ Sprache deines Browsers und hat oben einen Umschalter.
 
 ## Wo deine Daten liegen
 
-Das Tool speichert alles auf deinem Rechner. Im Ordner `data` in diesem Verzeichnis liegen deine gespeicherten
-Sounds, die TikTok-Ausschnitte, die Cover und deine Entscheidungen. Git ignoriert den Ordner. Deine
-Spotify-Anmeldung liegt außerhalb davon, damit sie nicht aus Versehen in einem Commit landet:
+Das Tool speichert alles auf deinem Rechner, in einem eigenen Ordner:
 
-- Windows: `%LOCALAPPDATA%\tiktok-to-spotify\spotify_token.json`
-- macOS: `~/Library/Application Support/tiktok-to-spotify/spotify_token.json`
-- Linux: `$XDG_STATE_HOME/tiktok-to-spotify/` oder `~/.local/state/tiktok-to-spotify/`
+- Windows: `%LOCALAPPDATA%\tiktok-to-spotify`
+- macOS: `~/Library/Application Support/tiktok-to-spotify`
+- Linux: `$XDG_STATE_HOME/tiktok-to-spotify` oder `~/.local/state/tiktok-to-spotify`
 
-Die Client-ID deiner Spotify-App und deine Wahl, wohin die Songs kommen, stehen in `.env`, auch diese Datei ignoriert
-Git. Die Anmeldung läuft über PKCE, deshalb gibt es kein Client Secret, das du geheim halten müsstest.
+Darin liegt der Ordner `data` mit deinen gespeicherten Sounds, den TikTok-Ausschnitten, den Covern und deinen
+Entscheidungen. In `settings.env` stehen die Client-ID deiner Spotify-App und deine Wahl, wohin die Songs kommen.
+`spotify_token.json` ist deine Spotify-Anmeldung. Die Anmeldung läuft über PKCE, deshalb gibt es kein Client Secret,
+das du geheim halten müsstest.
+
+Startest du das Tool aus einem Projektordner, der noch einen eigenen Ordner `data` oder eine `.env`-Datei hat, nutzt es
+diese, solange der Ordner oben keine davon enthält. `status` und `check` zeigen, welche Einstellungsdatei und welcher
+Datenordner gelten, und nennen die andere, wenn es beide gibt. Git ignoriert `data` und `.env`, und die
+Spotify-Anmeldung bleibt im Ordner oben. So landet nichts davon aus Versehen in einem Commit.
 
 Das Tool verbindet sich mit tiktok.com und den Medienservern von TikTok (immer eine Sound-Seite mit Ausschnitt und
 Cover nach der anderen), mit open.spotify.com (die vorgeschlagenen Songs) und mit der Anmeldung und der Web API von
@@ -174,11 +202,13 @@ Spotify (deine Lieblingssongs oder Playlist, bei „Nur anzeigen“ entfällt da
 ```sh
 pip install -r requirements-dev.txt
 python -m pytest
+npm ci
 npm test
 ```
 
-Die Tests laufen gegen nachgebaute Server von TikTok und Spotify auf deinem Rechner und rufen die echten Dienste nie
-auf.
+`python -m pytest` startet die Tests des Tools. `npm ci` und `npm test` (Node.js 18 oder neuer) starten die
+Browser-Tests der Auswahlseite; das Tool selbst braucht kein Node.js. Die Tests laufen gegen nachgebaute Server von
+TikTok und Spotify auf deinem Rechner und rufen die echten Dienste nie auf.
 
 ## Lizenz
 

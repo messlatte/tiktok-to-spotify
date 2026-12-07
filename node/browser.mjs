@@ -17,7 +17,7 @@ export async function launchBrowser({ headless = true, extraArgs = [] } = {}) {
   try {
     return await chromium.launch({ headless, args });
   } catch (e) {
-    const error = new Error(t("browser.missing"));
+    const error = new Error(t("browser.missing", { install: "npx playwright install chromium" }));
     error.cause = e;
     throw error;
   }

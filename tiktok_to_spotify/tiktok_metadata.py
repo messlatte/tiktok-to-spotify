@@ -19,6 +19,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -69,7 +70,10 @@ def build_entry(id, response):
     m = info.get("music") if isinstance(info, dict) else None
     if not isinstance(m, dict) or not m.get("id") or not valid_id(m["id"]):
         return None
-    dsp = (m.get("tt2dsp") or {}).get("tt_to_dsp_song_infos") or []
+    tt2dsp = m.get("tt2dsp")
+    dsp = tt2dsp.get("tt_to_dsp_song_infos") if isinstance(tt2dsp, dict) else None
+    if not isinstance(dsp, list):  # anything but a list counts as missing, as in the Node script
+        dsp = []
 
     def ids(platform):
         return [str(i["song_id"]) for i in dsp if isinstance(i, dict) and i.get("platform") == platform
@@ -206,28 +210,60 @@ def browser_channels():
     return ([wanted] if wanted else ["chrome", "msedge"]) + [None]
 
 
+LAUNCH_TIMEOUT_MS = 30000  # per browser try: a browser that hangs while starting gives up and the next one is tried
+
+
+def install_command():
+    """The command that installs Playwright's Chromium for the interpreter that runs this tool (a venv or pipx has its
+    own); quoted when the path has a space."""
+    python = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+    return f"{python} -m playwright install chromium"
+
+
 def launch_browser(playwright, headless=True, extra_args=()):
-    """A plain headless browser: muted, fresh profile, no login, no stealth. Raises BrowserMissing when none starts."""
+    """A plain headless browser: muted, fresh profile, no login, no stealth. Raises BrowserMissing when none starts.
+    Each try is limited to LAUNCH_TIMEOUT_MS (Playwright's own launch timeout)."""
     args = ["--mute-audio", *extra_args]
     last = None
     for channel in browser_channels():
         try:
             if channel is None:
-                return playwright.chromium.launch(headless=headless, args=args)
-            return playwright.chromium.launch(channel=channel, headless=headless, args=args)
-        except Exception as e:  # not installed, or not startable: next one
+                return playwright.chromium.launch(headless=headless, args=args, timeout=LAUNCH_TIMEOUT_MS)
+            return playwright.chromium.launch(channel=channel, headless=headless, args=args,
+                                              timeout=LAUNCH_TIMEOUT_MS)
+        except Exception as e:  # not installed, not startable or too slow: next one
             last = e
-    raise BrowserMissing(t("browser.missing")) from last
+    raise BrowserMissing(t("browser.missing", install=install_command())) from last
 
 
 # ---------------------------------------------------------------- one run
 
+class _HttpOnlyRedirects(urllib.request.HTTPRedirectHandler):
+    """urllib would also follow a redirect to ftp:; the answer of TikTok must not choose that."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not _is_http(newurl):
+            raise urllib.error.HTTPError(req.full_url, code, "redirect to a non-http URL refused", headers, fp)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = urllib.request.build_opener(_HttpOnlyRedirects)
+
+
+def _is_http(url):
+    return isinstance(url, str) and urllib.parse.urlsplit(url).scheme.lower() in ("http", "https")
+
+
 def _http_get(url, headers=None, timeout=20, limit=None):
     """(status, content type, body or None); HTTP errors are answers, not exceptions. `limit` caps the bytes read
-    (the audio check asks for 1 KiB; a server that ignores Range must not make us load the whole file)."""
+    (the audio check asks for 1 KiB; a server that ignores Range must not make us load the whole file). Only http and
+    https: playUrl and cover come out of TikTok's answer, and file:, ftp: or a UNC-like file:////host/share/x must
+    never be opened. Anything else raises ValueError before a request is made."""
+    if not _is_http(url):
+        raise ValueError("only http and https URLs are loaded")
     req = urllib.request.Request(url, headers=headers or {})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
+        with _OPENER.open(req, timeout=timeout) as r:
             return r.status, r.headers.get("content-type"), r.read(limit)
     except urllib.error.HTTPError as e:
         return e.code, e.headers.get("content-type"), None
@@ -288,16 +324,21 @@ class Lookup:
             except Exception as err:
                 e["audio_check"] = {"status": None, "type": None, "public": False, "error": str(err)}
             try:
-                if e["audio_check"]["public"]:
+                if not _is_http(e["playUrl"]):
+                    body = None  # no file: nothing is requested, not even through the browser
+                elif e["audio_check"]["public"]:
                     status, _, body = _http_get(e["playUrl"], timeout=30)
+                    if body is None:
+                        raise RuntimeError(t("metadata.download_http", status=status))
                 else:
                     r = self.context.request.get(e["playUrl"], timeout=30000)
                     if not r.ok:
                         raise RuntimeError(t("metadata.download_http", status=r.status))
                     body = r.body()
-                (self.data / "audio").mkdir(parents=True, exist_ok=True)
-                (self.data / "audio" / f"{e['id']}.mp3").write_bytes(body)
-                e["audio_file"] = f"audio/{e['id']}.mp3"
+                if body is not None:
+                    (self.data / "audio").mkdir(parents=True, exist_ok=True)
+                    (self.data / "audio" / f"{e['id']}.mp3").write_bytes(body)
+                    e["audio_file"] = f"audio/{e['id']}.mp3"
             except Exception as err:
                 e["audio_check"]["download_error"] = str(err)
         if e["cover"]:

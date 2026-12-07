@@ -11,7 +11,7 @@ from tiktok_to_spotify import i18n, paths, setup_wizard, spotify_add
 
 
 class PlaceBase(unittest.TestCase):
-    """A fake checkout (pyproject.toml + .git), a fake user folder, and no TTS_ENV_FILE / TTS_DATA_DIR."""
+    """A fake checkout (pyproject.toml next to the package), a fake user folder, and no TTS_ENV_FILE / TTS_DATA_DIR."""
 
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -21,8 +21,7 @@ class PlaceBase(unittest.TestCase):
         self.user = base / "user"
         self.root.mkdir()
         self.user.mkdir()
-        (self.root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
-        (self.root / ".git").mkdir()
+        (self.root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")  # no .git: like a ZIP download
         for target, value in ((paths, "ROOT"),):
             patcher = mock.patch.object(target, value, self.root)
             patcher.start()
@@ -39,14 +38,26 @@ class PlaceBase(unittest.TestCase):
 
 
 class CheckoutTest(PlaceBase):
-    def test_a_checkout_has_pyproject_toml_and_git(self):
+    def test_pyproject_toml_next_to_the_package_makes_a_checkout_with_or_without_git(self):
+        self.assertFalse((self.root / ".git").exists())
+        self.assertEqual(paths.checkout_dir(), self.root, "a ZIP download from GitHub has no .git")
+        (self.root / ".git").mkdir()  # a clone
         self.assertEqual(paths.checkout_dir(), self.root)
         (self.root / ".git").rmdir()
-        self.assertIsNone(paths.checkout_dir(), "no .git: an unpacked sdist, not a checkout")
-        (self.root / ".git").write_text("gitdir: elsewhere", encoding="utf-8")  # a worktree has a .git file
+        (self.root / ".git").write_text("gitdir: elsewhere", encoding="utf-8")  # a git worktree: .git is a file
         self.assertEqual(paths.checkout_dir(), self.root)
+
+    def test_an_installed_wheel_has_no_pyproject_toml_so_it_is_not_a_checkout(self):
+        (self.root / ".git").mkdir()  # even a .git around it does not matter
         (self.root / "pyproject.toml").unlink()
-        self.assertIsNone(paths.checkout_dir(), "no pyproject.toml: an installed package")
+        self.assertIsNone(paths.checkout_dir())
+
+    def test_a_zip_download_uses_its_dot_env_and_data_and_names_the_cmd_starter(self):
+        self.make_checkout_files()
+        self.assertEqual(spotify_add.env_file(), self.root / ".env")
+        self.assertEqual(paths.data_dir(), self.root / "data")
+        self.assertEqual(i18n.default_command(windows=True, msys=False), ".\\tiktok-to-spotify.cmd")
+        self.assertEqual(i18n.default_command(windows=False, msys=False), "./tiktok-to-spotify")
 
 
 class SettingsPlaceTest(PlaceBase):
@@ -152,7 +163,7 @@ class DataPlaceTest(PlaceBase):
 
     def test_checkout_data_is_ignored_when_this_is_not_a_checkout(self):
         self.make_checkout_files()
-        (self.root / ".git").rmdir()
+        (self.root / "pyproject.toml").unlink()
         self.assertEqual(paths.data_dir(), self.user / "data")
 
     def test_a_file_called_data_is_not_a_data_folder(self):

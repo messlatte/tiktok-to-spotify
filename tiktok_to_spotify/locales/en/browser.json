@@ -1,3 +1,3 @@
 {
-  "missing": "No browser found. Install Google Chrome or Microsoft Edge, or run `python -m playwright install chromium`."
+  "missing": "No browser found. Install Google Chrome or Microsoft Edge, or run `{install}`."
 }

@@ -38,23 +38,46 @@ This project is not affiliated with TikTok or Spotify.
   everybody won't work, because an app in Development Mode allows at most five users. The setup walks you through
   creating yours in about five minutes. If you only want a list and save the songs yourself, you need neither
   Premium nor a developer app.
-- Python 3.9 or newer and Node.js 18 or newer.
-- Google Chrome, or the browser Playwright installs (`npx playwright install chromium`).
+- Python 3.10 or newer. Download it from [python.org/downloads](https://www.python.org/downloads/). On Windows, tick
+  "Add python.exe to PATH" in the installer.
+- Google Chrome or Microsoft Edge. Most computers have one of them. If you have neither, one command installs a
+  browser for the tool (see Install).
 
 It runs on Windows, macOS and Linux.
 
 ## Install
 
+Open a terminal (on Windows "Terminal" or "Command Prompt" from the Start menu, on a Mac "Terminal") and run this one
+line:
+
+```sh
+pip install tiktok-to-spotify
+```
+
+Then run `tiktok-to-spotify <your-export.zip>`. If your system says `pip` is unknown, use
+`python -m pip install tiktok-to-spotify` instead (on Windows `py -m pip install tiktok-to-spotify`).
+
+`tiktok-to-spotify check` shows whether Python, Playwright and a browser are there. If it finds no browser, run the
+command it prints once. It looks like `python -m playwright install chromium`, with the path of the Python that runs
+the tool.
+
+To update later, run `pip install --upgrade tiktok-to-spotify`. To remove the tool, run
+`pip uninstall tiktok-to-spotify`.
+
+The examples below write `./tiktok-to-spotify`. After `pip install`, type `tiktok-to-spotify` instead. If you
+work from a folder of this project (see below) on Windows, type `.\tiktok-to-spotify.cmd`.
+
+### From source
+
+Clone the project or download the ZIP from GitHub and unpack it, then install it from its folder:
+
 ```sh
 git clone https://github.com/messlatte/tiktok-to-spotify.git
 cd tiktok-to-spotify
-npm install
-./tiktok-to-spotify check
+pip install -e .
 ```
 
-On Windows, type `.\tiktok-to-spotify.cmd` wherever this README says `./tiktok-to-spotify`.
-
-`check` tells you whether Python, Node.js, Playwright and a browser are there.
+An existing `.env` file and `data` folder in the project folder are still used.
 
 ## Use
 
@@ -97,7 +120,7 @@ the list and asks before it saves anything; `add --apply` skips that question.
 
 For 1 and 2 the setup then has five steps: Premium, the developer dashboard, creating the app with the exact redirect
 address, pasting the Client ID (the tool checks that it has the right form) and a test login that checks the whole
-setup. Your choice is saved as `SAVE_TO` in `.env` (`liked`, `playlist` or `show`). To change it, run `setup` again;
+setup. Your choice is saved as `SAVE_TO` in your settings file (`liked`, `playlist` or `show`). To change it, run `setup` again;
 its test login asks Spotify for the permissions the new choice needs (Liked Songs and playlists need different ones).
 
 ### 4. Add the songs
@@ -131,7 +154,7 @@ shows it on your profile anyway, the tool tells you.
 | `./tiktok-to-spotify add` | Show what would be added, then add it after you confirm (`--apply` skips the question, `--max N` limits the number, `--playlist "Name"` adds to a playlist for this run). With "just show me" it prints the list with links |
 | `./tiktok-to-spotify login` | Log in to Spotify again |
 | `./tiktok-to-spotify status` | Show what's done and what comes next |
-| `./tiktok-to-spotify check` | Check Python, Node.js, Playwright and the browser |
+| `./tiktok-to-spotify check` | Check Python, Playwright and the browser, and name your settings file and data folder |
 
 Options for the first command: `--refetch` looks up every sound again, `--accept-missing` keeps going after three
 sounds in a row without data (if they really were deleted), and `--no-browser` doesn't open the page.
@@ -144,16 +167,20 @@ top.
 
 ## Where your data is kept
 
-The tool keeps everything on your computer. The `data` folder in this directory holds your saved sounds, the TikTok
-clips, the covers and your decisions, and git ignores it. Your Spotify login is stored outside the folder, so it
-can't end up in a commit by accident:
+The tool keeps everything on your computer, in a folder of its own:
 
-- Windows: `%LOCALAPPDATA%\tiktok-to-spotify\spotify_token.json`
-- macOS: `~/Library/Application Support/tiktok-to-spotify/spotify_token.json`
-- Linux: `$XDG_STATE_HOME/tiktok-to-spotify/` or `~/.local/state/tiktok-to-spotify/`
+- Windows: `%LOCALAPPDATA%\tiktok-to-spotify`
+- macOS: `~/Library/Application Support/tiktok-to-spotify`
+- Linux: `$XDG_STATE_HOME/tiktok-to-spotify` or `~/.local/state/tiktok-to-spotify`
 
-Your Spotify app's Client ID and your choice of where songs go are stored in `.env`, which git ignores as well. The
+In it, the `data` folder holds your saved sounds, the TikTok clips, the covers and your decisions. `settings.env`
+holds your Spotify app's Client ID and your choice of where songs go. `spotify_token.json` is your Spotify login. The
 login uses PKCE, so there is no client secret to keep safe.
+
+If you run the tool from a folder of this project and it has its own `data` folder or `.env` file from before, the
+tool uses those as long as the folder above has none of them. `status` and `check` print which settings file and data
+folder are in use, and name the other one when both exist. Git ignores `data` and `.env`, and the Spotify login stays
+in the folder above, so none of it can end up in a commit by accident.
 
 The tool connects to tiktok.com and TikTok's media servers (one sound page with its clip and cover at a time),
 open.spotify.com (the suggested tracks), and Spotify's login and Web API (your Liked Songs or playlist; with
@@ -165,10 +192,13 @@ Spotify player only when you click it.
 ```sh
 pip install -r requirements-dev.txt
 python -m pytest
+npm ci
 npm test
 ```
 
-The tests run against local fakes of TikTok and Spotify and never contact the real services.
+`python -m pytest` runs the tool's tests. `npm ci` and `npm test` (Node.js 18 or newer) run the browser tests of the
+review page; the tool itself doesn't need Node.js. The tests run against local fakes of TikTok and Spotify and never
+contact the real services.
 
 ## License
 

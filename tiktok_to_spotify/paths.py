@@ -5,7 +5,7 @@ Folders can be moved with environment variables (the tests do that):
   TTS_STATE_DIR   default: the per-user folder below (holds the Spotify login, never the repository)
   TTS_ENV_FILE    your settings file; default see spotify_add.env_file()
 
-A "checkout" is a source checkout of the project (pyproject.toml and .git next to the package). Only there does the
+A "checkout" is the project folder itself (pyproject.toml next to the package; .git is not needed). Only there does the
 tool still look at <checkout>/.env and <checkout>/data, so a copy from before the pip install keeps working. Nothing
 is ever copied or moved between the places.
 """
@@ -20,9 +20,9 @@ APP = "tiktok-to-spotify"
 
 
 def checkout_dir():
-    """ROOT when this runs from a source checkout (pyproject.toml and .git there; .git is a file in a worktree),
-    otherwise None (an installed package)."""
-    if (ROOT / "pyproject.toml").is_file() and (ROOT / ".git").exists():
+    """ROOT when this runs from the project folder (pyproject.toml next to the package: a git clone, a worktree or an
+    unpacked ZIP download from GitHub), otherwise None (an installed package has no pyproject.toml beside it)."""
+    if (ROOT / "pyproject.toml").is_file():
         return ROOT
     return None
 

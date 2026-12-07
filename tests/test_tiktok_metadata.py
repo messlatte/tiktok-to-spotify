@@ -8,6 +8,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -255,15 +256,94 @@ class HelpersTest(LogicBase):
                                             "duration", "playUrl", "cover", "spotify_ids", "apple_ids",
                                             "fetched_at"]))
 
+    def test_a_tt2dsp_that_is_not_an_object_counts_as_missing(self):
+        """Node's optional chaining gave [] for these; they must not stop the whole run with a traceback."""
+        for bad in ("x", ["a"], 5, True, {"tt_to_dsp_song_infos": "x"}, {"tt_to_dsp_song_infos": 5},
+                    {"tt_to_dsp_song_infos": None}, {"tt_to_dsp_song_infos": {"platform": 3}}):
+            with self.subTest(tt2dsp=bad):
+                e = tm.build_entry("9", {"musicInfo": {"music": {"id": "9", "title": "T", "tt2dsp": bad}}})
+                self.assertEqual([e["title"], e["spotify_ids"], e["apple_ids"]], ["T", [], []])
+
+
+# ---------- Media downloads: http and https only ----------
+class MediaUrlTest(LogicBase):
+    """playUrl and cover come out of TikTok's answer. Only http(s) may be requested: `file:////host/share/x` would
+    open an SMB connection on Windows, `file:///dev/zero` never ends on Linux."""
+
+    BAD = ["file:///C:/Users/x/secret.txt", "file:////127.0.0.1/share/x.mp3", "file://host/share/x", "ftp://example.com/x.mp3",
+           "data:audio/mpeg;base64,AAAA", "//127.0.0.1/share/x.mp3", "\\\\127.0.0.1\\share\\x.mp3", "/dev/zero", "",
+           "FILE:///C:/x", "jar:file:///x.jar!/y"]
+
+    def test_http_get_refuses_every_other_scheme_before_any_request(self):
+        with mock.patch.object(tm._OPENER, "open", side_effect=AssertionError("a request was made")) as op:
+            for url in self.BAD:
+                with self.subTest(url=url), self.assertRaises(ValueError):
+                    tm._http_get(url)
+            self.assertFalse(op.called)
+
+    def test_a_redirect_to_a_non_http_url_is_refused(self):
+        handler = tm._HttpOnlyRedirects()
+        req = tm.urllib.request.Request("http://127.0.0.1:1/x")
+        for new in ("ftp://example.com/x.mp3", "file:///etc/passwd", "file:////127.0.0.1/share/x"):
+            with self.subTest(new=new), self.assertRaises(tm.urllib.error.HTTPError):
+                handler.redirect_request(req, None, 302, "Found", {}, new)
+        self.assertIsNotNone(handler.redirect_request(req, None, 302, "Found", {}, "https://example.com/y"))
+
+    def test_http_and_https_pass_through_to_the_request(self):
+        class Answer:
+            status, headers = 200, {"content-type": "audio/mpeg"}
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+            def read(self, limit=None):
+                return b"abc"[:limit]
+
+        class Headers(dict):
+            get = dict.get
+
+        Answer.headers = Headers({"content-type": "audio/mpeg"})
+        with mock.patch.object(tm._OPENER, "open", return_value=Answer()) as op:
+            for url in ("http://127.0.0.1:1/x.mp3", "HTTPS://example.com/x.mp3"):
+                self.assertEqual(tm._http_get(url, limit=2), (200, "audio/mpeg", b"ab"))
+            self.assertEqual(op.call_count, 2)
+
+    def test_a_bad_url_in_the_answer_means_no_audio_and_no_cover(self):
+        for url in self.BAD:
+            context = mock.Mock()
+            with self.subTest(url=url), tempfile.TemporaryDirectory() as tmp, \
+                    mock.patch.object(tm._OPENER, "open", side_effect=OSError("offline")) as op:
+                lookup = tm.Lookup(None, context, tmp, "x", True)
+                entry = {"id": "5", "playUrl": url or None, "cover": url or None}
+                lookup.fetch_media(entry)
+                self.assertFalse(op.called, "a request was made")
+                self.assertFalse(context.request.get.called, "the browser context was asked for the URL")
+                self.assertIsNone(entry["audio_file"])
+                self.assertNotIn("cover_file", entry)
+                if url:
+                    self.assertIs(entry["audio_check"]["public"], False)
+                    self.assertEqual(entry["audio_check"]["status"], None)
+                self.assertEqual(list(Path(tmp).iterdir()), [], "nothing written")
+
 
 # ---------- The browser: Chrome, then Edge, then Playwright's Chromium ----------
 class FakePlaywright:
-    def __init__(self, working):
-        self.working, self.tried = working, []
+    """Stands in for `playwright.chromium`. A channel in `hang` never starts: like Playwright it gives up after the
+    `timeout` it was given (milliseconds); without a limit it hangs for 3 seconds (a real one would hang much longer)."""
+
+    def __init__(self, working, hang=()):
+        self.working, self.hang, self.tried, self.timeouts = working, set(hang), [], []
         self.chromium = self
 
-    def launch(self, channel=None, headless=True, args=()):
+    def launch(self, channel=None, headless=True, args=(), timeout=None):
         self.tried.append((channel, headless, list(args)))
+        self.timeouts.append(timeout)
+        if channel in self.hang:
+            time.sleep(3 if timeout is None else timeout / 1000)
+            raise RuntimeError("launch timed out")
         if channel in self.working:
             return "browser"
         raise RuntimeError("no such browser")
@@ -302,13 +382,38 @@ class BrowserOrderTest(LogicBase):
         with self.assertRaises(tm.BrowserMissing) as cm:
             tm.launch_browser(pw)
         self.assertEqual(len(pw.tried), 3)
-        self.assertIn("python -m playwright install chromium", str(cm.exception))
+        self.assertIn(f"{sys.executable} -m playwright install chromium", str(cm.exception))
         self.assertNotIn("npx", str(cm.exception))
         i18n.set_language("de")
         with self.assertRaises(tm.BrowserMissing) as cm:
             tm.launch_browser(FakePlaywright(working=set()))
         self.assertIn("Kein Browser gefunden", str(cm.exception))
-        self.assertIn("python -m playwright install chromium", str(cm.exception))
+        self.assertIn(f"{sys.executable} -m playwright install chromium", str(cm.exception))
+
+    def test_the_command_names_the_interpreter_that_runs_the_tool_quoted_if_it_has_spaces(self):
+        with mock.patch.object(sys, "executable", "/opt/my tools/venv/bin/python"):
+            with self.assertRaises(tm.BrowserMissing) as cm:
+                tm.launch_browser(FakePlaywright(working=set()))
+        self.assertIn('`"/opt/my tools/venv/bin/python" -m playwright install chromium`', str(cm.exception))
+        with mock.patch.object(sys, "executable", "/opt/venv/bin/python"):
+            with self.assertRaises(tm.BrowserMissing) as cm:
+                tm.launch_browser(FakePlaywright(working=set()))
+        self.assertIn("`/opt/venv/bin/python -m playwright install chromium`", str(cm.exception))
+
+    def test_every_try_has_a_time_limit_of_30_seconds(self):
+        self.assertEqual(tm.LAUNCH_TIMEOUT_MS, 30000)
+        pw = FakePlaywright(working=set())
+        with self.assertRaises(tm.BrowserMissing):
+            tm.launch_browser(pw)
+        self.assertEqual(pw.timeouts, [30000, 30000, 30000])
+
+    def test_a_hanging_launch_gives_up_and_the_next_browser_is_tried(self):
+        pw = FakePlaywright(working={None}, hang={"chrome", "msedge"})
+        started = time.monotonic()
+        with mock.patch.object(tm, "LAUNCH_TIMEOUT_MS", 150):
+            self.assertEqual(tm.launch_browser(pw), "browser")
+        self.assertLess(time.monotonic() - started, 2.5, "the hang was not cut off")
+        self.assertEqual([c for c, _, _ in pw.tried], ["chrome", "msedge", None])
 
 
 # ---------- End to end against a local test server (no TikTok) ----------
