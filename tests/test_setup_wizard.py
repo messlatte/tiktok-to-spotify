@@ -17,6 +17,7 @@ from tiktok_to_spotify import i18n, paths, setup_wizard
 
 HEX = "0123456789abcdef0123456789abcdef"
 OTHER = "fedcba9876543210fedcba9876543210"
+PL = ["2", ""]  # where songs go: 2 = a new playlist, Enter = the default name (the tests from before)
 
 
 class ClientIdTest(unittest.TestCase):
@@ -119,7 +120,7 @@ class WizardTest(unittest.TestCase):
         return code
 
     def test_full_run(self):
-        code = self.run_wizard(["y", "", "", "not-an-id", HEX])
+        code = self.run_wizard([*PL, "y", "", "", "not-an-id", HEX])
         self.assertEqual(code, 0, self.out)
         self.assertEqual(setup_wizard.saved_client_id(self.env_file), HEX)
         self.assertEqual(self.opened[0], setup_wizard.DASHBOARD)
@@ -134,7 +135,7 @@ class WizardTest(unittest.TestCase):
         self.assertTrue((self.data / "spotify_token.json").is_file())
 
     def test_no_premium_stops_before_anything(self):
-        self.assertEqual(self.run_wizard(["n"]), 1)
+        self.assertEqual(self.run_wizard([*PL, "n"]), 1)
         self.assertIn("review page works without Spotify", self.out)
         self.assertEqual(self.opened, [])
         self.assertFalse(self.env_file.exists())
@@ -142,7 +143,7 @@ class WizardTest(unittest.TestCase):
 
     def test_existing_id_kept_skips_to_login(self):
         self.env_file.write_text("SPOTIFY_CLIENT_ID=" + HEX + "\n", encoding="utf-8")
-        self.assertEqual(self.run_wizard(["y", "n"]), 0, self.out)
+        self.assertEqual(self.run_wizard([*PL, "y", "n"]), 0, self.out)
         self.assertIn("already saved", self.out)
         self.assertNotIn("Step 2 of 5", self.out)
         self.assertNotIn(setup_wizard.DASHBOARD, self.opened)
@@ -150,14 +151,15 @@ class WizardTest(unittest.TestCase):
 
     def test_existing_id_replaced(self):
         self.env_file.write_text("KEEP=1\nSPOTIFY_CLIENT_ID=" + OTHER + "\n", encoding="utf-8")
-        self.assertEqual(self.run_wizard(["y", "y", "", "", HEX]), 0, self.out)
-        self.assertEqual(self.env_file.read_text(encoding="utf-8"), "KEEP=1\nSPOTIFY_CLIENT_ID=" + HEX + "\n")
+        self.assertEqual(self.run_wizard([*PL, "y", "y", "", "", HEX]), 0, self.out)
+        self.assertEqual(self.env_file.read_text(encoding="utf-8"),
+                         "KEEP=1\nSPOTIFY_CLIENT_ID=" + HEX + "\nSAVE_TO=playlist\n")
 
     def test_environment_variable_wins_and_is_named(self):
         # the test login uses the id that `add` will use later: the one from the environment
         os.environ["SPOTIFY_CLIENT_ID"] = OTHER
         with mock.patch.object(fake_spotify, "CLIENT_ID", OTHER):
-            self.assertEqual(self.run_wizard(["y", "", "", HEX]), 0, self.out)
+            self.assertEqual(self.run_wizard([*PL, "y", "", "", HEX]), 0, self.out)
         self.assertIn("environment variable SPOTIFY_CLIENT_ID is set", self.out)
         self.assertNotIn(OTHER, self.out)
         self.assertEqual(setup_wizard.saved_client_id(self.env_file), HEX)  # the typed id is still saved
@@ -165,17 +167,17 @@ class WizardTest(unittest.TestCase):
     def test_environment_variable_is_what_the_test_checks(self):
         # the fake accepts only HEX; the environment says OTHER -> the test must fail, not pass with the file's id
         os.environ["SPOTIFY_CLIENT_ID"] = OTHER
-        self.assertEqual(self.run_wizard(["y", "", "", HEX]), 1, self.out)
+        self.assertEqual(self.run_wizard([*PL, "y", "", "", HEX]), 1, self.out)
         self.assertNotIn(OTHER, self.out)
 
     def test_403_explains_premium_and_account(self):
         self.fake.permanent[("GET", "/me/playlists")] = (403, {}, {"error": {"status": 403, "message": "Forbidden"}})
-        self.assertEqual(self.run_wizard(["y", "", "", HEX]), 1)
+        self.assertEqual(self.run_wizard([*PL, "y", "", "", HEX]), 1)
         self.assertIn("The test didn't work", self.out)
         self.assertIn("no Premium", self.out)
 
     def test_end_of_input_at_the_id_prompt(self):
-        answers = iter(["y", "", ""])
+        answers = iter([*PL, "y", "", ""])
 
         def answer(prompt):
             try:
@@ -193,12 +195,12 @@ class WizardTest(unittest.TestCase):
             s.bind(("127.0.0.1", 0))
             busy = s.getsockname()[1]
             s.listen()
-            self.assertEqual(self.run_wizard([], port=busy), 1)
+            self.assertEqual(self.run_wizard([*PL], port=busy), 1)
         self.assertIn(f"Port {busy} is used by another program", self.out)
 
     def test_german(self):
         i18n.set_language("de")
-        self.assertEqual(self.run_wizard(["j", "", "", HEX]), 0, self.out)
+        self.assertEqual(self.run_wizard([*PL, "j", "", "", HEX]), 0, self.out)
         self.assertIn("Schritt 5 von 5", self.out)
         self.assertIn("Es klappt", self.out)
 

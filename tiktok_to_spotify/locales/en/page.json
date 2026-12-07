@@ -95,5 +95,17 @@
   },
   "exact_title": "Exact matches",
   "progress": "{n} of {total} decided",
-  "done_intro": "Now run"
+  "done_intro": "Now run",
+  "exact_added_title_liked": "In your Liked Songs",
+  "exact_added_text_liked": "Official sound, same title including version, same artist. All of them are in your Liked Songs. If one is wrong, remove it there; the tool will not add it again.",
+  "exact_in_playlist_liked": "In your Liked Songs",
+  "group_in_playlist_title_liked": "Spotify song already in your Liked Songs",
+  "group_in_playlist_text_liked": "The suggestion is already in your Liked Songs; there is nothing to do here.",
+  "footer_after_liked": "in the terminal. It shows the list first and asks before it saves anything to your Liked Songs.",
+  "exact_auto_title_show": "On your list automatically",
+  "status_will_add_show": "On your list",
+  "status_will_add_pasted_show": "On your list (song from your link)",
+  "footer_intro_show": "When you're done, save the songs with the + in Spotify's player, or run",
+  "done_intro_show": "Save the songs with the + in Spotify's player, or run",
+  "footer_after_show": "in the terminal for a list with links."
 }

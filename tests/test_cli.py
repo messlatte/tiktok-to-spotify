@@ -26,6 +26,8 @@ def entry(mid, category, candidate=None, title=None):
 
 
 class Base(unittest.TestCase):
+    SAVE_TO = "playlist"  # the tests from before the setting existed test the playlist
+
     def setUp(self):
         i18n.set_language("en")
         self.addCleanup(i18n.set_language, None)
@@ -33,8 +35,9 @@ class Base(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.data = Path(self.tmp.name) / "data"
         self.data.mkdir()
-        env = {"TTS_DATA_DIR": str(self.data), "TTS_ENV_FILE": str(Path(self.tmp.name) / "none.env"),
-               "TTS_LANG": "en"}
+        self.env_file = Path(self.tmp.name) / "none.env"  # no Client ID in it
+        self.env_file.write_text(f"SAVE_TO={self.SAVE_TO}\n", encoding="utf-8")
+        env = {"TTS_DATA_DIR": str(self.data), "TTS_ENV_FILE": str(self.env_file), "TTS_LANG": "en"}
         patcher = mock.patch.dict(os.environ, env)
         patcher.start()
         self.addCleanup(patcher.stop)

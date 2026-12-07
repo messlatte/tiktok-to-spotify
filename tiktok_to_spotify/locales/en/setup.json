@@ -26,5 +26,12 @@
   "s5_ok": "It works: Spotify answers, and the app can read your playlists.",
   "s5_failed": "The test didn't work: {message}",
   "s5_hint_403": "A 403 usually means the owner of the app has no Premium, or you logged in with a different account than the one that owns the app.",
-  "done": "Done. Add your choices with: {command} add"
+  "done": "Done. Add your choices with: {command} add",
+  "target_title": "Where should matched songs go?",
+  "target_options": "  1  Your Liked Songs (default). The tool shows the list and asks once before it saves.\n  2  A new playlist that the tool creates.\n  3  Nowhere, just show me. You get a list with links and save songs yourself with the + in Spotify's player.\nFor 1 and 2 you need Spotify Premium and your own Spotify app (the next steps, about five minutes). 3 needs neither.",
+  "target_ask": "Choose 1, 2 or 3 (Enter = 1): ",
+  "target_again": "Please type 1, 2 or 3.",
+  "playlist_name_ask": "Name of the new playlist (Enter = {name}): ",
+  "show_done": "Saved in {path}: the tool only shows your songs. There's nothing else to set up.\nNext: {command} <your-export.zip>. On the review page, save the songs you want with the + in Spotify's player. `{command} add` prints the list with links.",
+  "s5_ok_liked": "It works: Spotify answers and accepts your login."
 }

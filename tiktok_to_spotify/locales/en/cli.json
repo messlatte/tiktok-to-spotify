@@ -48,7 +48,7 @@
   "status_next": "Next: `{command} review` to keep deciding, `{command} add` to add your choices to Spotify.",
   "error": "Error: {message}",
   "usage_hint": "See `{command} --help`.",
-  "help_description": "Adds the songs behind your saved TikTok sounds to a Spotify playlist, but only the exact versions. Everything else you decide on a review page.",
+  "help_description": "Adds the songs behind your saved TikTok sounds to your Liked Songs or a Spotify playlist, but only the exact versions. Everything else you decide on a review page.",
   "help_lang": "language of the messages (en or de; default: your system's)",
   "help_run": "read your TikTok export, look up every sound, sort them and open the review page",
   "help_export": "your TikTok data export: the .zip file, the unpacked folder, or the JSON file",
@@ -61,9 +61,21 @@
   "help_add": "add your choices to Spotify: shows what would be added and asks before writing",
   "help_apply": "add without asking",
   "help_max": "add at most N songs",
-  "help_playlist": "name of the playlist",
-  "help_setup": "set up your own Spotify app, step by step (needed once)",
+  "help_playlist": "add to this playlist for this run",
+  "help_setup": "choose where songs go and set up your own Spotify app, step by step (needed once)",
   "help_login": "log in to Spotify again",
   "help_status": "show what's done and what comes next",
-  "help_check": "check Python, Node.js, Playwright and the browser"
+  "help_check": "check Python, Node.js, Playwright and the browser",
+  "add_login_first_liked": "You're not logged in to Spotify yet. If you log in first, the dry run can check your Liked Songs.",
+  "add_login_scope_liked": "Your Spotify login only allows playlists. To save to your Liked Songs, log in again.",
+  "add_login_scope_playlist": "Your Spotify login only allows your Liked Songs. To add to a playlist, log in again.",
+  "ask_apply_liked": {
+    "one": "Add 1 song to your Liked Songs?",
+    "other": "Add {count} songs to your Liked Songs?"
+  },
+  "status_target_liked": "Songs go to: your Liked Songs (change it with `{command} setup`).",
+  "status_target_playlist": "Songs go to: the playlist “{playlist}” (change it with `{command} setup`).",
+  "status_target_show": "Songs go nowhere: the tool only lists them with links (change it with `{command} setup`).",
+  "status_added_liked": "Added to your Liked Songs so far: {count}.",
+  "status_next_show": "Next: `{command} review` to keep deciding, `{command} add` for your list with links."
 }

@@ -2,14 +2,14 @@
 
 [Deutsch](README.de.md)
 
-You saved hundreds of sounds on TikTok and want the songs behind them in a Spotify playlist. Most tools search
+You saved hundreds of sounds on TikTok and want the songs behind them on Spotify. Most tools search
 Spotify for the title and take the first hit, which is often a different recording: a slowed version when you saved
 the sped-up one, or a remix of the original.
 
 This tool adds a song by itself only when everything points to the same recording: it is an official TikTok sound
 (a song from TikTok's music library) that TikTok links to a Spotify track, the titles match including the version, and at least one artist is the same.
 For every other sound you listen to the TikTok clip next to the Spotify suggestion on a local page and decide.
-Nothing goes into your playlist until you have seen the list and said yes.
+Nothing goes into your Liked Songs or a playlist until you have seen the list and said yes.
 
 ## Before you start: the risks
 
@@ -33,9 +33,10 @@ This project is not affiliated with TikTok or Spotify.
 - Your TikTok data export in JSON format. In the TikTok app, go to Profile → ☰ → Settings and privacy → Account →
   Download your data. Choose JSON, request the data and download the file once TikTok has it ready, which can take
   a few hours to a few days.
-- Spotify Premium. You need your own Spotify developer app, and Spotify only runs such apps for owners with Premium.
-  One shared app for everybody won't work, because an app in Development Mode allows at most five users. The setup
-  walks you through creating yours in about five minutes.
+- Spotify Premium, if the tool should save the songs for you (to your Liked Songs or a playlist). For that you need
+  your own Spotify developer app, and Spotify only runs such apps for owners with Premium. One shared app for
+  everybody won't work, because an app in Development Mode allows at most five users. The setup walks you through
+  creating yours in about five minutes. If you only want a list and save the songs yourself, you need neither.
 - Python 3.9 or newer and Node.js 18 or newer.
 - Google Chrome, or the browser Playwright installs (`npx playwright install chromium`).
 
@@ -75,14 +76,26 @@ last choice). If you know the right song, paste its Spotify link under "Other so
 `./tiktok-to-spotify review`. You can also double-click "Open review page.cmd" (Windows) or
 "Open review page.command" (macOS).
 
-### 3. Set up your Spotify app (once)
+### 3. Choose where songs go and set up your Spotify app (once)
 
 ```sh
 ./tiktok-to-spotify setup
 ```
 
-The setup has five steps: Premium, the developer dashboard, creating the app with the exact redirect address, pasting
-the Client ID (the tool checks that it has the right form) and a test login that checks the whole setup.
+The setup first asks where matched songs should go:
+
+1. Your Liked Songs (the default).
+2. A new playlist that the tool creates. You can name it.
+3. Just show me. The tool writes nothing to Spotify. On the review page you save the songs you want with the + in
+   Spotify's player, and `add` prints the list with links.
+
+1 and 2 need Spotify Premium for the owner of the app and your own developer app (at most five users per app). 3
+needs neither, and the setup ends right there.
+
+For 1 and 2 the setup then has five steps: Premium, the developer dashboard, creating the app with the exact redirect
+address, pasting the Client ID (the tool checks that it has the right form) and a test login that checks the whole
+setup. Your choice is saved as `SAVE_TO` in `.env` (`liked`, `playlist` or `show`). To change it, run `setup` again;
+its test login asks Spotify for the permissions the new choice needs (Liked Songs and playlists need different ones).
 
 ### 4. Add the songs
 
@@ -90,12 +103,16 @@ the Client ID (the tool checks that it has the right form) and a test login that
 ./tiktok-to-spotify add
 ```
 
-First you get a dry run that shows which songs would go into which playlist. Nothing is written until you answer
-yes. Songs that are already in the playlist are not added again, and neither are songs an earlier run added to
-it that you have removed since.
+First you get a dry run that shows which songs would be added. Nothing is written until you answer yes. Songs that
+are already there are not added again, and neither are songs an earlier run added that you have removed since.
 
-The playlist is called "TikTok favorites". Use `--playlist "Name"` for another one. Without `--playlist`, the tool
-keeps adding to the playlist it used last, even if you renamed it in Spotify.
+With Liked Songs the tool asks first, because it can't take the songs back out in bulk and the new ones mix with the
+songs already in your Liked Songs. Check the list before you say yes. If you want to keep the new ones apart, choose a
+playlist.
+
+The playlist is called "TikTok favorites" unless you named it in the setup. `--playlist "Name"` adds to another
+playlist for one run, even if you chose Liked Songs. Without `--playlist`, the tool keeps adding to the playlist it
+used last, even if you renamed it in Spotify.
 
 The tool asks Spotify to keep the new playlist off your profile. Apps can't create a fully private playlist, though:
 anyone with the link can open it. To change that, open the playlist in Spotify and choose "Make private". If Spotify
@@ -107,8 +124,8 @@ shows it on your profile anyway, the tool tells you.
 |---|---|
 | `./tiktok-to-spotify <export>` | Read the export, look up every sound, sort them and open the review page |
 | `./tiktok-to-spotify review` | Open the review page again (`--stop` ends its background server) |
-| `./tiktok-to-spotify setup` | Set up your own Spotify app, step by step |
-| `./tiktok-to-spotify add` | Show what would be added, then add it after you confirm (`--apply` skips the question, `--max N` limits the number, `--playlist "Name"` picks another playlist) |
+| `./tiktok-to-spotify setup` | Choose where songs go and set up your own Spotify app, step by step |
+| `./tiktok-to-spotify add` | Show what would be added, then add it after you confirm (`--apply` skips the question, `--max N` limits the number, `--playlist "Name"` adds to a playlist for this run). With "just show me" it prints the list with links |
 | `./tiktok-to-spotify login` | Log in to Spotify again |
 | `./tiktok-to-spotify status` | Show what's done and what comes next |
 | `./tiktok-to-spotify check` | Check Python, Node.js, Playwright and the browser |
@@ -132,11 +149,12 @@ can't end up in a commit by accident:
 - macOS: `~/Library/Application Support/tiktok-to-spotify/spotify_token.json`
 - Linux: `$XDG_STATE_HOME/tiktok-to-spotify/` or `~/.local/state/tiktok-to-spotify/`
 
-The Client ID of your Spotify app goes into `.env`, which git ignores as well. The login uses PKCE, so there is no
-client secret to keep safe.
+The Client ID of your Spotify app and your choice of where songs go go into `.env`, which git ignores as well. The
+login uses PKCE, so there is no client secret to keep safe.
 
 The tool connects to tiktok.com and TikTok's media servers (one sound page with its clip and cover at a time),
-open.spotify.com (the suggested tracks), and Spotify's login and Web API (your playlist). The review page loads the
+open.spotify.com (the suggested tracks), and Spotify's login and Web API (your Liked Songs or playlist, not with
+"just show me"). The review page loads the
 Spotify player only when you click it.
 
 ## Tests

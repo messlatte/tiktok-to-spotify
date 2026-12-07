@@ -48,7 +48,7 @@
   "status_next": "Weiter: `{command} review` zum Weiterentscheiden, `{command} add` zum Hinzufügen in Spotify.",
   "error": "Fehler: {message}",
   "usage_hint": "Siehe `{command} --help`.",
-  "help_description": "Fügt die Songs hinter deinen gespeicherten TikTok-Sounds zu einer Spotify-Playlist hinzu, aber nur die exakt gleichen Versionen. Über alles andere entscheidest du auf einer Auswahlseite.",
+  "help_description": "Fügt die Songs hinter deinen gespeicherten TikTok-Sounds zu deinen Lieblingssongs oder einer Spotify-Playlist hinzu, aber nur die exakt gleichen Versionen. Über alles andere entscheidest du auf einer Auswahlseite.",
   "help_lang": "Sprache der Meldungen (en oder de; Standard: die deines Systems)",
   "help_run": "TikTok-Export lesen, jeden Sound nachschlagen, einordnen und die Auswahlseite öffnen",
   "help_export": "dein TikTok-Datenexport: die .zip-Datei, der entpackte Ordner oder die JSON-Datei",
@@ -61,9 +61,21 @@
   "help_add": "deine Auswahl zu Spotify hinzufügen: zeigt, was hinzugefügt würde, und fragt vor dem Schreiben",
   "help_apply": "ohne Rückfrage hinzufügen",
   "help_max": "höchstens N Songs hinzufügen",
-  "help_playlist": "Name der Playlist",
-  "help_setup": "deine eigene Spotify-App Schritt für Schritt einrichten (einmal nötig)",
+  "help_playlist": "für diesen Lauf zu dieser Playlist hinzufügen",
+  "help_setup": "wählen, wohin die Songs kommen, und deine eigene Spotify-App Schritt für Schritt einrichten (einmal nötig)",
   "help_login": "neu bei Spotify anmelden",
   "help_status": "zeigen, was erledigt ist und was als Nächstes kommt",
-  "help_check": "Python, Node.js, Playwright und den Browser prüfen"
+  "help_check": "Python, Node.js, Playwright und den Browser prüfen",
+  "add_login_first_liked": "Du bist noch nicht bei Spotify angemeldet. Meldest du dich zuerst an, kann der Probelauf deine Lieblingssongs prüfen.",
+  "add_login_scope_liked": "Deine Spotify-Anmeldung erlaubt nur Playlists. Damit das Tool in deinen Lieblingssongs speichern kann, melde dich neu an.",
+  "add_login_scope_playlist": "Deine Spotify-Anmeldung erlaubt nur deine Lieblingssongs. Damit das Tool zu einer Playlist hinzufügen kann, melde dich neu an.",
+  "ask_apply_liked": {
+    "one": "1 Song zu deinen Lieblingssongs hinzufügen?",
+    "other": "{count} Songs zu deinen Lieblingssongs hinzufügen?"
+  },
+  "status_target_liked": "Songs kommen in: deine Lieblingssongs (ändern mit `{command} setup`).",
+  "status_target_playlist": "Songs kommen in: die Playlist „{playlist}“ (ändern mit `{command} setup`).",
+  "status_target_show": "Songs kommen nirgendwohin: Das Tool listet sie nur mit Links auf (ändern mit `{command} setup`).",
+  "status_added_liked": "Bisher zu deinen Lieblingssongs hinzugefügt: {count}.",
+  "status_next_show": "Weiter: `{command} review` zum Weiterentscheiden, `{command} add` für deine Liste mit Links."
 }

@@ -26,5 +26,12 @@
   "s5_ok": "Es klappt: Spotify antwortet, und die App kann deine Playlists lesen.",
   "s5_failed": "Der Test hat nicht geklappt: {message}",
   "s5_hint_403": "Ein 403 heißt meist: Der Besitzer der App hat kein Premium, oder du hast dich mit einem anderen Konto angemeldet als dem, dem die App gehört.",
-  "done": "Fertig. Deine Auswahl fügst du so hinzu: {command} add"
+  "done": "Fertig. Deine Auswahl fügst du so hinzu: {command} add",
+  "target_title": "Wohin sollen die passenden Songs?",
+  "target_options": "  1  In deine Lieblingssongs (Standard). Das Tool zeigt dir die Liste und fragt einmal, bevor es speichert.\n  2  In eine neue Playlist, die das Tool anlegt.\n  3  Nirgendwohin, nur anzeigen. Du bekommst eine Liste mit Links und speicherst Songs selbst mit dem + im Spotify-Player.\nFür 1 und 2 brauchst du Spotify Premium und eine eigene Spotify-App (die nächsten Schritte, etwa fünf Minuten). Für 3 brauchst du beides nicht.",
+  "target_ask": "Wähl 1, 2 oder 3 (Enter = 1): ",
+  "target_again": "Bitte gib 1, 2 oder 3 ein.",
+  "playlist_name_ask": "Name der neuen Playlist (Enter = {name}): ",
+  "show_done": "In {path} gespeichert: Das Tool zeigt deine Songs nur an. Mehr musst du nicht einrichten.\nWeiter: {command} <dein-export.zip>. Auf der Auswahlseite speicherst du die Songs, die du willst, mit dem + im Spotify-Player. `{command} add` gibt dir die Liste mit Links aus.",
+  "s5_ok_liked": "Es klappt: Spotify antwortet und nimmt deine Anmeldung an."
 }

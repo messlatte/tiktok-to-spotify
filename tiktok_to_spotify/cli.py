@@ -4,7 +4,8 @@
   tiktok-to-spotify run <export>        read the export, look up every sound, sort them, open the review page
   tiktok-to-spotify review [--stop]     open the review page again (or stop its background server)
   tiktok-to-spotify add [--apply]       dry run, then asks before adding your choices to Spotify
-  tiktok-to-spotify setup               set up your own Spotify app, step by step (once)
+  tiktok-to-spotify setup               choose where songs go (Liked Songs, a playlist, just show), then set up
+                                        your own Spotify app, step by step (once)
   tiktok-to-spotify login               log in to Spotify again
   tiktok-to-spotify status              what's done and what comes next (also: no command at all)
   tiktok-to-spotify check               check Python, Node, Playwright and the browser
@@ -188,6 +189,16 @@ def cmd_add(args, input_fn=input, settings=None):
         passthrough += ["--max", str(args.max)]
     if args.playlist:
         passthrough += ["--playlist", args.playlist]
+
+    def target():  # --playlist means a playlist for this run; otherwise SAVE_TO from .env (missing: liked)
+        return spotify_add.PLAYLIST if args.playlist else spotify_add.read_save_to()
+    try:
+        save_to = target()
+    except spotify_add.SpotifyError as e:
+        print(t("spotify.error", message=e), file=sys.stderr)
+        return 1
+    if save_to == spotify_add.SHOW:  # only a list with links: no Spotify app, no login, nothing to ask
+        return spotify_add.main(passthrough, hint=False, **settings)
     try:
         spotify_add.read_client_id()
     except spotify_add.SpotifyError:
@@ -200,14 +211,22 @@ def cmd_add(args, input_fn=input, settings=None):
         code = setup_wizard.run(input_fn=input_fn, settings=settings)
         if code:
             return code
+        save_to = target()  # the setup has just asked where songs go
+        if save_to == spotify_add.SHOW:
+            return spotify_add.main(passthrough, hint=False, **settings)
     if args.apply:
         return spotify_add.main(["--apply", *passthrough], **settings)
     if talk:
-        sp = spotify_add.Spotify(data_dir(), **settings)
-        if not sp.logged_in():
-            print(t("cli.add_login_first"))
+        sp = spotify_add.Spotify(data_dir(), save_to=save_to, **settings)
+        liked = save_to == spotify_add.LIKED
+        login_args = ["--login", *(["--playlist", args.playlist] if args.playlist else [])]
+        if not sp.logged_in() or not sp.has_scopes():
+            if not sp.logged_in():
+                print(t("cli.add_login_first_liked" if liked else "cli.add_login_first"))
+            else:  # logged in for the other target: the dry run would stop with the same advice
+                print(t(f"cli.add_login_scope_{save_to}"))
             if ask(t("cli.ask_login_now"), default=True, input_fn=input_fn):
-                code = spotify_add.main(["--login"], **settings)
+                code = spotify_add.main(login_args, **settings)
                 if code:
                     return code
     summary = {}
@@ -216,7 +235,8 @@ def cmd_add(args, input_fn=input, settings=None):
         return code
     if not summary.get("new"):
         return 0
-    if ask(t("cli.ask_apply", count=summary["new"], playlist=summary.get("playlist", "")), default=False,
+    question = "cli.ask_apply_liked" if summary.get("target") == spotify_add.LIKED else "cli.ask_apply"
+    if ask(t(question, count=summary["new"], playlist=summary.get("playlist", "")), default=False,
            input_fn=input_fn):  # the yes covers exactly the songs listed: clicks made meanwhile don't widen it
         return spotify_add.main(["--apply", *passthrough], only=set(summary.get("ids") or []), **settings)
     print(t("cli.add_not_applied", command=COMMAND))
@@ -258,9 +278,24 @@ def cmd_status(args, out=print):
     added = added if isinstance(added, dict) else {}
     record = read_json(data / "playlist.json", {}) or {}
     record = record if isinstance(record, dict) else {}
-    count = sum(1 for sid in added if spotify_add.added_to(added, sid, record.get("id")))
-    if count:
-        out(t("cli.status_added", count=count, playlist=record.get("name") or spotify_add.default_playlist_name()))
+    name = record.get("name") or spotify_add.default_playlist_name()
+    try:
+        save_to = spotify_add.read_save_to()
+        out(t(f"cli.status_target_{save_to}", command=COMMAND, playlist=name))
+    except spotify_add.SpotifyError as e:
+        save_to = None
+        out(t("spotify.error", message=e))
+    if save_to == spotify_add.LIKED:
+        count = sum(1 for sid in added if spotify_add.added_to(added, sid, spotify_add.LIKED))
+        if count:
+            out(t("cli.status_added_liked", count=count))
+    elif save_to == spotify_add.PLAYLIST:
+        count = sum(1 for sid in added if spotify_add.added_to(added, sid, record.get("id")))
+        if count:
+            out(t("cli.status_added", count=count, playlist=name))
+    if save_to == spotify_add.SHOW:
+        out(t("cli.status_next_show", command=COMMAND))
+        return 0
     try:
         spotify_add.read_client_id()
         configured = True

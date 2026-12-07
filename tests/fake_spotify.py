@@ -1,6 +1,10 @@
 """Local fake of the Spotify Web API and accounts.spotify.com (http.server); records every call.
 
 For tests only. The tokens are deliberately recognisable (...SECRET...), so tests can check that they show up nowhere.
+
+Liked Songs as after Spotify's February 2026 migration: PUT/DELETE /me/library and GET /me/library/contains, each with
+the query parameter `uris` (comma-separated spotify:track:... URIs, at most 40; 400 above). The token answer carries
+the scopes the login asked for; a token this fake issued without user-library-read/-modify gets 403 there.
 """
 import base64
 import hashlib
@@ -29,6 +33,9 @@ class FakeSpotify:
         self.items_key = "item"
         self.invalid = set()       # Spotify ids for which POST /items answers 400 (like a nonexistent id)
         self.always_public = False  # like Spotify live on 2026-12-06: "public": false on creation is ignored
+        self.liked = []            # the user's Liked Songs (Spotify ids, newest first)
+        self.scope = None          # scope of the last /authorize
+        self.token_scopes = {}     # access token issued here -> its scope
         self._lock = threading.Lock()
         fake = self
 
@@ -66,7 +73,7 @@ class FakeSpotify:
                     if key in fake.permanent:
                         status, headers, b = fake.permanent[key]
                         return self._reply(status, b, headers)
-                    status, b = fake._api(method, url.path, query, body)
+                    status, b = fake._api(method, url.path, query, body, self.headers.get("Authorization"))
                 self._reply(status, b)
 
             def do_GET(self):
@@ -74,6 +81,12 @@ class FakeSpotify:
 
             def do_POST(self):
                 self._handle("POST")
+
+            def do_PUT(self):
+                self._handle("PUT")
+
+            def do_DELETE(self):
+                self._handle("DELETE")
 
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
@@ -89,6 +102,7 @@ class FakeSpotify:
         with self._lock:
             self.requests.append({"method": "GET", "path": "/authorize", "query": query, "body": None, "auth": None})
             self.challenge = query.get("code_challenge")
+            self.scope = query.get("scope")
         state = "wrong-state" if self.wrong_state else query.get("state", "")
         target = query["redirect_uri"] + "?" + urllib.parse.urlencode({"code": CODE, "state": state})
         h.send_response(302)
@@ -111,13 +125,16 @@ class FakeSpotify:
                 if form.get("code") != CODE or expected != self.challenge:
                     return h._reply(400, {"error": "invalid_grant"})
                 self.token_counter += 1
-                return h._reply(200, {"access_token": f"ACCESS-TOKEN-SECRET-{self.token_counter}",
-                                      "token_type": "Bearer", "expires_in": 3600, "refresh_token": REFRESH,
-                                      "scope": "playlist-read-private playlist-modify-private"})
+                access = f"ACCESS-TOKEN-SECRET-{self.token_counter}"
+                scope = self.scope or "playlist-read-private playlist-modify-private"
+                self.token_scopes[access] = scope
+                return h._reply(200, {"access_token": access, "token_type": "Bearer", "expires_in": 3600,
+                                      "refresh_token": REFRESH, "scope": scope})
             if form.get("grant_type") == "refresh_token" and form.get("refresh_token") == REFRESH:
                 self.token_counter += 1
+                # deliberately no new refresh_token and no scope (Spotify may leave both out)
                 return h._reply(200, {"access_token": f"ACCESS-TOKEN-SECRET-{self.token_counter}",
-                                      "token_type": "Bearer", "expires_in": 3600})  # deliberately no new refresh_token
+                                      "token_type": "Bearer", "expires_in": 3600})
             return h._reply(400, {"error": "invalid_grant"})
 
     # -- API
@@ -129,8 +146,37 @@ class FakeSpotify:
         return {"items": part, "limit": limit, "offset": offset, "total": len(entries),
                 "next": (self.url + "/v1/x?offset=%d" % (offset + limit)) if more else None, "previous": None}
 
-    def _api(self, method, path, query, body):
+    def _library(self, method, path, query, auth):
+        scope = self.token_scopes.get((auth or "").replace("Bearer ", "", 1))
+        needed = "user-library-read" if method == "GET" else "user-library-modify"
+        if scope is not None and needed not in scope.split():
+            return 403, {"error": {"status": 403, "message": "Insufficient client scope"}}
+        uris = [u for u in (query.get("uris") or "").split(",") if u]
+        if not uris:
+            return 400, {"error": {"status": 400, "message": "Missing required field: uris"}}
+        if len(uris) > 40:
+            return 400, {"error": {"status": 400, "message": "Too many ids requested"}}
+        if not all(u.startswith("spotify:track:") for u in uris):
+            return 400, {"error": {"status": 400, "message": "Unsupported URL / URI"}}
+        ids = [u.rsplit(":", 1)[1] for u in uris]
+        if method == "GET" and path == "/me/library/contains":
+            return 200, [s in self.liked for s in ids]
+        if path == "/me/library" and method == "PUT":
+            if any(s in self.invalid for s in ids):
+                return 400, {"error": {"status": 400, "message": "Invalid track uri"}}
+            for s in ids:
+                if s not in self.liked:
+                    self.liked.insert(0, s)
+            return 200, None
+        if path == "/me/library" and method == "DELETE":
+            self.liked = [s for s in self.liked if s not in ids]
+            return 200, None
+        return 405, {"error": {"status": 405, "message": "Method not allowed"}}
+
+    def _api(self, method, path, query, body, auth=None):
         path = path[3:] if path.startswith("/v1") else path
+        if path in ("/me/library", "/me/library/contains"):
+            return self._library(method, path, query, auth)
         if method == "GET" and path == "/me":
             return 200, {"id": self.me}
         if method == "GET" and path == "/me/playlists":

@@ -1,8 +1,9 @@
-"""Guided setup of the user's own Spotify app (`tiktok-to-spotify setup`).
+"""Guided setup (`tiktok-to-spotify setup`): where the songs go, then the user's own Spotify app.
 
-Spotify's Development Mode allows only a few users per app, so there is no shared app: everybody creates their own
-(about five minutes, once). Each step checks what it can: the redirect port is free, the Client ID has the right form,
-the login works, and the API answers with the new token.
+First question: Liked Songs (default), a new playlist, or just show them (SAVE_TO=liked|playlist|show in .env). "Just
+show" needs no Spotify app and ends there. For the other two: Spotify's Development Mode allows only a few users per
+app, so there is no shared app: everybody creates their own (about five minutes, once). Each step checks what it can:
+the redirect port is free, the Client ID has the right form, the login works, and the API answers with the new token.
 """
 import os
 import re
@@ -12,12 +13,13 @@ import webbrowser
 from pathlib import Path
 
 from .i18n import t
-from .paths import ROOT, data_dir
+from .paths import ROOT, data_dir, read_json, write_json_atomic
 from . import spotify_add
 
 DASHBOARD = "https://developer.spotify.com/dashboard"
 CLIENT_ID_RE = re.compile(r"[0-9a-fA-F]{32}")
 STEPS = 5
+CHOICES = {"": spotify_add.LIKED, "1": spotify_add.LIKED, "2": spotify_add.PLAYLIST, "3": spotify_add.SHOW}
 
 
 def redirect_uri(port=spotify_add.REDIRECT_PORT):
@@ -49,8 +51,47 @@ def _press_enter(input_fn, prompt):
     return True
 
 
+def ask_target(input_fn, output):
+    """Where the songs go: 1/Enter liked, 2 playlist, 3 show. None at the end of input."""
+    output(t("setup.target_title"))
+    output(t("setup.target_options"))
+    while True:
+        try:
+            answer = input_fn(t("setup.target_ask")).strip()
+        except EOFError:
+            return None
+        if answer in CHOICES:
+            return CHOICES[answer]
+        output(t("setup.target_again"))
+
+
+def ask_playlist_name(input_fn):
+    """Name of the new playlist; Enter keeps the stored one (playlist.json) or the default. None at the end of input."""
+    record = read_json(data_dir() / "playlist.json", {}) or {}
+    current = record.get("name") if isinstance(record, dict) and isinstance(record.get("name"), str) else None
+    current = current or spotify_add.default_playlist_name()
+    try:
+        name = spotify_add._clean(input_fn(t("setup.playlist_name_ask", name=current))).strip()
+    except EOFError:
+        return None
+    return name or current
+
+
+def remember_playlist_name(name):
+    """The next `add` uses this playlist. A different name drops the stored id, so `add` looks for a playlist of that
+    name and creates it if there is none."""
+    path = data_dir() / "playlist.json"
+    record = read_json(path, {}) or {}
+    if not isinstance(record, dict) or record.get("name") != name:
+        write_json_atomic(path, {"name": name})
+
+
 def write_client_id(path, client_id):
-    """Set SPOTIFY_CLIENT_ID in the .env file, keep every other line. Starts from .env.example if there is no .env.
+    write_env_value(path, "SPOTIFY_CLIENT_ID", client_id.strip())
+
+
+def write_env_value(path, key, value):
+    """Set KEY=value in the .env file, keep every other line. Starts from .env.example if there is no .env.
     Written atomically (temp file + replace)."""
     path = Path(path)
     if path.is_file():
@@ -59,9 +100,9 @@ def write_client_id(path, client_id):
         lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
     else:
         lines = []
-    new_line = f"SPOTIFY_CLIENT_ID={client_id.strip()}"
+    new_line = f"{key}={value}"
     for i, line in enumerate(lines):
-        if line.strip().startswith("SPOTIFY_CLIENT_ID="):
+        if line.strip().startswith(key + "="):
             lines[i] = new_line
             break
     else:
@@ -79,7 +120,8 @@ def write_client_id(path, client_id):
 
 
 def run(input_fn=input, output=print, open_browser=None, settings=None):
-    """Returns 0 when the app works, 1 otherwise. settings go to spotify_add.Spotify (tests use a fake Spotify)."""
+    """Returns 0 when the app works (or right away for "just show me"), 1 otherwise. settings go to
+    spotify_add.Spotify (tests use a fake Spotify)."""
     from .cli import ask  # late import: cli imports this module lazily too
 
     settings = dict(settings or {})
@@ -93,6 +135,21 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
         output("")
         output(t("setup.step", number=number, total=STEPS, name=t(name)))
 
+    save_to = ask_target(input_fn, output)
+    if save_to is None:
+        return 1
+    if save_to == spotify_add.SHOW:  # nothing to write to Spotify: no app, no Client ID, no login
+        write_env_value(env_path, "SAVE_TO", save_to)
+        output("")
+        output(t("setup.show_done", path=env_path.name, command=command))
+        return 0
+    playlist_name = None
+    if save_to == spotify_add.PLAYLIST:
+        playlist_name = ask_playlist_name(input_fn)
+        if playlist_name is None:
+            return 1
+
+    output("")
     output(t("setup.title", steps=STEPS))
     if port and not port_free(port):
         output(t("setup.port_busy", port=port))
@@ -145,20 +202,29 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
         output(t("setup.env_override", path=env_path.name))
         client_id = os.environ["SPOTIFY_CLIENT_ID"]
 
+    # the choice counts from here on (an abort before this point leaves .env as it was)
+    write_env_value(env_path, "SAVE_TO", save_to)
+    if playlist_name is not None:
+        remember_playlist_name(playlist_name)
+
     step(5, "setup.s5_name")
     output(t("setup.s5_text", redirect=redirect, command=command))
     settings.setdefault("open_browser", open_browser)
     settings.setdefault("output", output)
+    settings["save_to"] = save_to  # the login asks for the scopes of this choice
     try:
         sp = spotify_add.Spotify(data_dir(), client_id=client_id, **settings)
         sp.login()
-        sp.request("GET", "/me/playlists", {"limit": 1})
+        if save_to == spotify_add.LIKED:  # GET /me works with any scope; the library is first read by `add`'s dry run
+            sp.request("GET", "/me")
+        else:
+            sp.request("GET", "/me/playlists", {"limit": 1})
     except spotify_add.SpotifyError as e:
         output(t("setup.s5_failed", message=e))
         if getattr(e, "status", None) == 403:
             output(t("setup.s5_hint_403"))
         return 1
-    output(t("setup.s5_ok"))
+    output(t("setup.s5_ok_liked" if save_to == spotify_add.LIKED else "setup.s5_ok"))
     output("")
     output(t("setup.done", command=command))
     return 0

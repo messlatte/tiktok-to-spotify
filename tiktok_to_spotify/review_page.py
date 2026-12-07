@@ -41,6 +41,16 @@ GENERIC_WIDE = re.compile(r"original sound|sonido original|som original|original
                           r"suara asli|âm thanh gốc|originalljud|originallyd|původní zvuk|eredeti hang|原声|オリジナル楽曲|"
                           r"오리지널 사운드|الصوت الأصلي|เสียงต้นฉบับ")
 CATEGORIES = ("exact", "check", "unknown", "unavailable")
+# Texts that name where the songs go (SAVE_TO: liked, playlist, show). For these targets the key "<key>_<target>"
+# replaces "<key>", server-side and in the embedded catalogs, so the client code keeps using the base keys. The
+# group key "in_playlist" stays the same for every target (it means: already where the songs go).
+TARGET_TEXTS = {
+    "liked": ("page.exact_added_title", "page.exact_added_text", "page.exact_in_playlist",
+              "page.group_in_playlist_title", "page.group_in_playlist_text", "page.footer_after"),
+    "show": ("page.exact_auto_title", "page.status_will_add", "page.status_will_add_pasted", "page.footer_intro",
+             "page.done_intro", "page.footer_after"),
+}
+_variant = {}  # base key -> key for the current target, only while build_page runs
 
 
 def group_of(item, added):
@@ -778,8 +788,8 @@ def i(key, **params):
 
 
 def x(key, lang="en", **params):
-    """The escaped text itself, in the page's server-side language."""
-    return e(t(key, lang=lang, **params))
+    """The escaped text itself, in the page's server-side language (in the target's wording, see TARGET_TEXTS)."""
+    return e(t(_variant.get(key, key), lang=lang, **params))
 
 
 def ia(lang, **attrs):
@@ -975,9 +985,20 @@ def view_title(key, lang, tag="h2", eyebrow=None):
     return f'<{tag} class="view-title">{small}<span{i(key)}>{x(key, lang)}</span></{tag}>'
 
 
-def build_page(classification, added=None, lang="en"):
-    """added: Spotify ids the tool has already written to the playlist (<data>/added.json).
-    lang: language of the server-side text (the client switches it by itself)."""
+def build_page(classification, added=None, lang="en", target="playlist"):
+    """added: Spotify ids the tool has already written to the target (<data>/added.json, see main()).
+    lang: language of the server-side text (the client switches it by itself).
+    target: liked, playlist or show (SAVE_TO); decides the texts that name where the songs go. The default is the
+    wording from before the setting existed; main() passes the setting."""
+    global _variant
+    _variant = {key: f"{key}_{target}" for key in TARGET_TEXTS.get(target, ())}
+    try:
+        return _build_page(classification, added, lang)
+    finally:
+        _variant = {}
+
+
+def _build_page(classification, added, lang):
     added = set(added or ())
     by = {c: [item for item in classification if item["category"] == c] for c in CATEGORIES}
     counts = {c: len(v) for c, v in by.items()}
@@ -1107,6 +1128,8 @@ def build_page(classification, added=None, lang="en"):
     # both catalogs, only what the page needs; "<" is escaped so a text can never end the script element
     texts = {code: {k: fill(v) for k, v in subset(code, ("page.", "reason.")).items() if not k.startswith("page.cli_")}
              for code in LANGUAGES}
+    for code in LANGUAGES:  # the client renders the base keys: give them the target's wording
+        texts[code].update({base: texts[code][variant] for base, variant in _variant.items()})
     catalogs = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")
     icons = json.dumps({n: ICONS[n] for n in ("check", "skip", "play")}).replace("<", "\\u003c")
     return ('<!doctype html>'
@@ -1120,6 +1143,21 @@ def build_page(classification, added=None, lang="en"):
             f'<script type="application/json" id="icons">{icons}</script><script>{JS}</script></body></html>')
 
 
+def already_added():
+    """(target, ids): where songs go now (SAVE_TO) and the Spotify ids the tool already wrote there: Liked Songs, or
+    the stored playlist (playlist.json; entries without a playlist count for it); none for "show"."""
+    from . import spotify_add  # late: it pulls in the HTTP client, which the page itself doesn't need
+
+    target = spotify_add.save_to_or_default()
+    added = read_json(data_dir() / "added.json") or {}
+    record = read_json(data_dir() / "playlist.json") or {}
+    if target == spotify_add.SHOW or not isinstance(added, dict):
+        return target, set()
+    record = record if isinstance(record, dict) else {}
+    target_id = spotify_add.LIKED if target == spotify_add.LIKED else record.get("id")
+    return target, {sid for sid in added if spotify_add.added_to(added, sid, target_id)}
+
+
 def main(argv=None):
     classification = read_json(data_dir() / "classification.json")
     if classification is None:
@@ -1127,8 +1165,8 @@ def main(argv=None):
         return 1
     target = page_path()
     target.parent.mkdir(parents=True, exist_ok=True)
-    added = set((read_json(data_dir() / "added.json") or {}).keys())
-    write_text_atomic(target, build_page(classification, added))
+    save_to, added = already_added()
+    write_text_atomic(target, build_page(classification, added, target=save_to))
     print(t("page.cli_written", path=target))
     return 0
 

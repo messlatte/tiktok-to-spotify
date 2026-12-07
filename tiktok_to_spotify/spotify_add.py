@@ -1,4 +1,7 @@
-"""Adds the right songs to your Spotify playlist (standard library only).
+"""Adds the right songs to your Liked Songs or a Spotify playlist, or only lists them (standard library only).
+
+Where the songs go is SAVE_TO in .env (the setup asks): liked (also when the key is missing), playlist or show.
+--playlist NAME means playlist for that run. show writes nothing and needs neither a Client ID nor a login.
 
 The default is a dry run: it shows what would be added and writes nothing. Only --apply writes.
 
@@ -13,14 +16,16 @@ Which songs (data/classification.json + data/decisions.json; per music_id the ne
 - check / unknown: only on "add" (spotify_id from the decision, else the candidate's).
 - unavailable: never.
 - "reset" means: no decision.
-What the tool once added successfully is kept in data/added.json together with the playlist it went into. It is never
-added to that playlist again, even if you remove the song there later; a different playlist (--playlist) gets it.
+What the tool once added successfully is kept in data/added.json together with the playlist it went into ("liked"
+for Liked Songs). It is never added to that target again, even if you remove the song there later; a different
+playlist (--playlist) gets it.
 
-Spotify Web API (2026, after the February migration): GET/POST /me/playlists, GET/POST /playlists/{id}/items.
+Spotify Web API (2026, after the February migration): GET/POST /me/playlists, GET/POST /playlists/{id}/items,
+PUT /me/library and GET /me/library/contains (Liked Songs; see Spotify._library).
 Login: OAuth authorization code with PKCE, no client secret. SPOTIFY_CLIENT_ID comes from the environment or .env.
 The token is stored outside the repository (paths.user_state_dir()), so it can't end up in a commit. It carries only
-playlist scopes. Tokens, client ID and state never appear in output, log or error messages; the login address is
-never printed.
+the scopes of the target (playlist or library). Tokens, client ID and state never appear in output, log or error
+messages; the login address is never printed.
 """
 import argparse
 import base64
@@ -49,7 +54,11 @@ API_URL = "https://api.spotify.com/v1"
 ACCOUNTS_URL = "https://accounts.spotify.com"
 REDIRECT_PORT = 8766
 SCOPES = "playlist-read-private playlist-modify-private playlist-modify-public"
+LIBRARY_SCOPES = "user-library-read user-library-modify"
+LIKED, PLAYLIST, SHOW = "liked", "playlist", "show"  # SAVE_TO in .env; "liked" is also the target id in added.json
+TARGETS = (LIKED, PLAYLIST, SHOW)
 BATCH = 100          # POST /playlists/{id}/items: at most 100 songs per request
+LIBRARY_BATCH = 40   # PUT /me/library and GET /me/library/contains: at most 40 URIs per request
 PAGE_ITEMS = 50      # GET /playlists/{id}/items: limit at most 50
 PAGE_PLAYLISTS = 50  # GET /me/playlists: limit at most 50
 MAX_TRIES_429 = 3
@@ -74,6 +83,10 @@ def _clean(text):
 
 def default_playlist_name():
     return t("spotify.default_playlist_name")
+
+
+def scopes_for(target):
+    return LIBRARY_SCOPES if target == LIKED else SCOPES
 
 
 # ---------------------------------------------------------------- choosing the songs
@@ -130,7 +143,12 @@ def choose_tracks(classification, decisions, messages=None):
             skipped["duplicate_in_run"] += 1
             continue
         seen.add(sid)
-        tracks.append({"music_id": e["music_id"], "title": name, "spotify_id": sid, "category": category})
+        candidate = e.get("candidate") or {}
+        same = candidate.get("spotify_id") == sid  # a pasted song: its Spotify title and artists are not known here
+        artists = [a for a in candidate.get("artists") or [] if isinstance(a, str)] if same else []
+        tracks.append({"music_id": e["music_id"], "title": name, "spotify_id": sid, "category": category,
+                       "spotify_title": _clean(candidate.get("title") or "") if same else "",
+                       "artists": _clean(", ".join(artists))})
     return tracks, skipped
 
 
@@ -151,16 +169,37 @@ def env_file():
     return Path(os.environ.get("TTS_ENV_FILE") or ROOT / ".env")
 
 
-def client_id_in_file(path):
-    """The first SPOTIFY_CLIENT_ID= line of a .env file (the setup writes and replaces exactly that line)."""
+def env_value(path, key):
+    """The first KEY= line of a .env file (the setup writes and replaces exactly that line)."""
     path = Path(path)
     if not path.is_file():
         return None
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.strip()
-        if line.startswith("SPOTIFY_CLIENT_ID="):
+        if line.startswith(key + "="):
             return line.split("=", 1)[1].strip().strip("\"'") or None
     return None
+
+
+def client_id_in_file(path):
+    return env_value(path, "SPOTIFY_CLIENT_ID")
+
+
+def read_save_to():
+    """Where the songs go: SAVE_TO in .env (liked, playlist or show); a missing key means liked. Any other value
+    stops `add` with a message, so a typo never sends songs somewhere the user didn't choose."""
+    value = (env_value(env_file(), "SAVE_TO") or LIKED).strip().lower()
+    if value not in TARGETS:
+        raise SpotifyError(t("spotify.save_to_invalid", value=_clean(value)[:40], path=env_file().name))
+    return value
+
+
+def save_to_or_default():
+    """read_save_to for the review page and `status`, which only show texts: an invalid value counts as liked."""
+    try:
+        return read_save_to()
+    except SpotifyError:
+        return LIKED
 
 
 def read_client_id():
@@ -262,8 +301,9 @@ def token_path(data):
 class Spotify:
     def __init__(self, data, client_id=None, api_url=None, accounts_url=None, redirect_port=REDIRECT_PORT,
                  open_browser=None, sleep=None, login_timeout_s=300, output=None, token_file=None,
-                 playlist_name=None):
+                 playlist_name=None, save_to=None):
         self.data = Path(data)
+        self.save_to = save_to or read_save_to()  # liked, playlist or show; decides the login's scopes too
         self.client_id = client_id
         self.api_url = (api_url or API_URL).rstrip("/")  # only as a parameter (tests), never from environment or files
         self.accounts_url = (accounts_url or ACCOUNTS_URL).rstrip("/")
@@ -286,6 +326,14 @@ class Spotify:
     # -- helpers
     def logged_in(self):
         return bool(self.token and self.token.get("refresh_token"))
+
+    def has_scopes(self):
+        """False if the stored login lacks a scope this target needs (it was made for the other target). A token
+        without a "scope" field is given the benefit of the doubt."""
+        granted = (self.token or {}).get("scope")
+        if not isinstance(granted, str):
+            return True
+        return set(scopes_for(self.save_to).split()) <= set(granted.split())
 
     def _secrets(self):
         return [v for k, v in (self.token or {}).items()
@@ -328,7 +376,8 @@ class Spotify:
         refresh = answer.get("refresh_token") or (old or {}).get("refresh_token")
         self.token = {"access_token": answer["access_token"], "refresh_token": refresh,
                       "expires_at": time.time() + int(answer.get("expires_in") or 3600) - 60,
-                      "scope": answer.get("scope", SCOPES)}
+                      # a refresh answer may leave the scope out: then the login's scope still holds
+                      "scope": answer.get("scope") or (old or {}).get("scope") or scopes_for(self.save_to)}
         write_json_atomic(self.token_file, self.token)
 
     def _token_request(self, fields):
@@ -362,7 +411,8 @@ class Spotify:
             redirect = f"http://127.0.0.1:{server.server_address[1]}/callback"
             url = self.accounts_url + "/authorize?" + urllib.parse.urlencode({
                 "client_id": client_id, "response_type": "code", "redirect_uri": redirect,
-                "code_challenge_method": "S256", "code_challenge": challenge, "state": state, "scope": SCOPES})
+                "code_challenge_method": "S256", "code_challenge": challenge, "state": state,
+                "scope": scopes_for(self.save_to)})
             self.output(t("spotify.browser_opening"))
             if self.open_browser(url) is False:
                 raise SpotifyError(t("spotify.browser_failed"))
@@ -398,6 +448,8 @@ class Spotify:
                 n = None
             if body and isinstance(body.get("uris"), list):
                 n = len(body["uris"])
+            elif query and isinstance(query.get("uris"), str):
+                n = len(query["uris"].split(","))
             self._log(method, path, status, n)
             if 200 <= status < 300:
                 return answer
@@ -509,16 +561,40 @@ class Spotify:
                 break
         return ids
 
+    # -- Liked Songs
+    def _library(self, method, path, ids):
+        """One /me/library request with Spotify URIs (PUT /me/library saves, GET /me/library/contains checks; at most
+        LIBRARY_BATCH). The API reference (save-library-items, check-library-contains) documents `uris` as a
+        comma-separated query parameter, which is what this sends; the code sample in Spotify's February 2026
+        migration guide sends it as a JSON body instead. Not yet tried against the real API (2026-12-07): if Spotify
+        wants the body, change only this function."""
+        return self.request(method, path, {"uris": ",".join(f"spotify:track:{s}" for s in ids)})
+
+    def liked_ids(self, ids):
+        """The ids among `ids` that are in the user's Liked Songs (GET /me/library/contains, 40 per request)."""
+        ids, found = list(dict.fromkeys(ids)), set()
+        for i in range(0, len(ids), LIBRARY_BATCH):
+            part = ids[i:i + LIBRARY_BATCH]
+            answer = self._library("GET", "/me/library/contains", part)
+            if not isinstance(answer, list) or len(answer) != len(part):
+                raise SpotifyError(t("spotify.contains_unexpected"))
+            found |= {s for s, yes in zip(part, answer) if yes is True}
+        return found
+
     def _post(self, playlist_id, tracks):
+        if playlist_id == LIKED:
+            self._library("PUT", "/me/library", [x["spotify_id"] for x in tracks])
+            return
         self.request("POST", f"/playlists/{playlist_id}/items",
                      body={"uris": [f"spotify:track:{x['spotify_id']}" for x in tracks]})
 
     def add_tracks(self, playlist_id, tracks, on_success=None):
-        """tracks: list {spotify_id, ...}, sent in batches of BATCH. If Spotify answers a batch with 400, its songs
-        are tried one by one; one that gets 400 again is "rejected". Returns (added, rejected) as lists.
-        on_success(list) is called after every successful request. Any other error stops; the message names how far
-        it got."""
+        """tracks: list {spotify_id, ...}, sent in batches of BATCH (LIBRARY_BATCH for playlist_id LIKED). If Spotify
+        answers a batch with 400, its songs are tried one by one; one that gets 400 again is "rejected". Returns
+        (added, rejected) as lists. on_success(list) is called after every successful request. Any other error
+        stops; the message names how far it got."""
         added, rejected = [], []
+        size = LIBRARY_BATCH if playlist_id == LIKED else BATCH
 
         def attempt(part):
             self._post(playlist_id, part)
@@ -527,8 +603,8 @@ class Spotify:
                 on_success(part)
 
         try:
-            for i in range(0, len(tracks), BATCH):
-                batch = tracks[i:i + BATCH]
+            for i in range(0, len(tracks), size):
+                batch = tracks[i:i + size]
                 try:
                     attempt(batch)
                 except SpotifyError as e:
@@ -557,14 +633,15 @@ def _show(tracks):
 
 
 def added_to(added, spotify_id, playlist_id):
-    """True if an earlier run added the song to this playlist. Entries without "playlists" (written before the
-    playlist was recorded) count for every playlist; with playlist_id None only those count."""
+    """True if an earlier run added the song to this playlist (or to Liked Songs: playlist_id LIKED). Entries
+    without "playlists" (written before the playlist was recorded, always into a playlist) count for every playlist
+    but not for Liked Songs; with playlist_id None only those count."""
     entry = added.get(spotify_id)
     if entry is None:
         return False
     lists = entry.get("playlists") if isinstance(entry, dict) else None
     if not isinstance(lists, list):
-        return True
+        return playlist_id != LIKED
     return playlist_id is not None and playlist_id in lists
 
 
@@ -596,9 +673,20 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
     applying; only (a set of Spotify ids) then limits the apply to exactly the songs the user said yes to."""
     data = Path(data)
     sp = sp or Spotify(data, **settings)
+    if sp.save_to == SHOW:
+        if login_only:
+            print(t("spotify.show_no_login", command=COMMAND))
+            return 0
+        return show(data, summary)
     if login_only:
         sp.login()
         return 0
+    if sp.logged_in() and not sp.has_scopes():  # never a request with a login made for the other target
+        raise SpotifyError(t(f"spotify.scope_missing_{sp.save_to}", command=COMMAND))
+    liked = sp.save_to == LIKED
+
+    def k(key):  # the text that names the target: "..._liked" for Liked Songs
+        return key + "_liked" if liked else key
     classification = read_json(data / "classification.json")
     if classification is None:
         raise SpotifyError(t("spotify.classification_missing", command=COMMAND))
@@ -617,33 +705,37 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
     playlist_id, present_ids, checked = None, set(), False
     if apply and not tracks:
         print(t("spotify.nothing_to_add"))
-        print(t("spotify.summary", added=0, present=0, skipped=n_skipped, extra=""))
+        print(t(k("spotify.summary"), added=0, present=0, skipped=n_skipped, extra=""))
         return 0
     if apply or sp.logged_in():
-        playlist_id = sp.find_playlist()
-        if playlist_id:
-            present_ids = sp.existing_ids(playlist_id)
-        elif apply and any(not added_to(added, x["spotify_id"], None) for x in tracks):  # never an empty playlist
-            playlist_id = sp.create_playlist()
-            print(t("spotify.created", name=sp.playlist_name))
-            if sp.new_is_public:
-                print(t("spotify.created_public"))
+        if liked:
+            playlist_id = LIKED
+            present_ids = sp.liked_ids([x["spotify_id"] for x in tracks])
+        else:
+            playlist_id = sp.find_playlist()
+            if playlist_id:
+                present_ids = sp.existing_ids(playlist_id)
+            elif apply and any(not added_to(added, x["spotify_id"], None) for x in tracks):  # never an empty playlist
+                playlist_id = sp.create_playlist()
+                print(t("spotify.created", name=sp.playlist_name))
+                if sp.new_is_public:
+                    print(t("spotify.created_public"))
         checked = True
-        if playlist_id and apply:  # a dry run (also one with --playlist) never changes the target of the next run
+        if playlist_id and apply and not liked:  # a dry run (also one with --playlist) never changes the next target
             write_json_atomic(data / "playlist.json", {"id": playlist_id, "name": sp.playlist_name})
     else:
-        print(t("spotify.not_logged_in_dry"))
+        print(t(k("spotify.not_logged_in_dry")))
     if not apply and sp.logged_in() and not playlist_id:
         print(t("spotify.playlist_missing_dry", name=sp.playlist_name))
 
     # the playlist the songs go to; unknown without a login: then only entries without "playlists" count as added
     # before, so the dry run shows an upper bound and the apply (which checks the playlist) never adds more
-    target = playlist_id if checked else None
+    target = playlist_id if checked else (LIKED if liked else None)
     present = [x for x in tracks if x["spotify_id"] in present_ids]
     earlier = [x for x in tracks if x["spotify_id"] not in present_ids and added_to(added, x["spotify_id"], target)]
     new = [x for x in tracks if x["spotify_id"] not in present_ids and not added_to(added, x["spotify_id"], target)]
     for x in earlier:
-        print(t("spotify.earlier_removed" if checked else "spotify.earlier_unchecked", title=x["title"]))
+        print(t(k("spotify.earlier_removed" if checked else "spotify.earlier_unchecked"), title=x["title"]))
     if only is not None:  # never more than the dry run showed and the user confirmed
         new = [x for x in new if x["spotify_id"] in only]
     held = 0
@@ -651,7 +743,7 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         held = len(new) - maximum
         new = new[:maximum]
     held_text = t("spotify.held_back", max=maximum, count=held) if held else ""
-    print(t("spotify.plan_apply" if apply else "spotify.plan_dry", present=len(present), count=len(new),
+    print(t(k("spotify.plan_apply" if apply else "spotify.plan_dry"), present=len(present), count=len(new),
             held=held_text))
     _show(new)
     added_now, rejected = [], []
@@ -670,16 +762,16 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         print(t("spotify.rejected", title=x["title"], spotify_id=x["spotify_id"]))
     extra = ""
     if earlier:
-        extra += t("spotify.summary_removed", count=len(earlier))
+        extra += t(k("spotify.summary_removed"), count=len(earlier))
     if rejected:
         extra += t("spotify.summary_rejected", count=len(rejected))
     if held:
         extra += t("spotify.summary_held", count=held)
     if apply:  # in a dry run "added 0" right after "Would add: N" reads like a failure; plan_dry says it all
-        print(t("spotify.summary", added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
+        print(t(k("spotify.summary"), added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
     if summary is not None:
         summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in(),
-                        "ids": [x["spotify_id"] for x in new]})
+                        "ids": [x["spotify_id"] for x in new], "target": sp.save_to})
     if not apply and hint:  # the command to copy keeps --playlist and --max, or it would write somewhere else
         quoted = _shell_arg(sp.playlist_name) if sp.name_given else ""
         if quoted is None:  # a name no shell quoting keeps intact: no command to copy
@@ -688,6 +780,29 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
             flags = (f" --playlist {quoted}" if sp.name_given else "")
             flags += f" --max {maximum}" if maximum is not None else ""
             print(t("spotify.next_step", flags=flags) + ("" if maximum is not None else t("spotify.next_step_single")))
+    return 0
+
+
+def show(data, summary=None):
+    """SAVE_TO=show: the songs you chose and the exact matches as a list with links. No Client ID, no login, no
+    request; nothing is written."""
+    classification = read_json(Path(data) / "classification.json")
+    if classification is None:
+        raise SpotifyError(t("spotify.classification_missing", command=COMMAND))
+    messages = []
+    tracks, skipped = choose_tracks(classification, read_json(Path(data) / "decisions.json", {}), messages)
+    print(t("spotify.header_show"))
+    print(t("spotify.selected_show", count=len(tracks), skipped=sum(skipped.values()),
+            not_chosen=skipped["not_chosen"], unavailable=skipped["unavailable"], invalid=skipped["invalid_id"],
+            duplicate=skipped["duplicate_in_run"]))
+    for m in messages:
+        print(m)
+    for x in tracks:
+        link = f"https://open.spotify.com/track/{x['spotify_id']}"
+        print("  " + " · ".join(p for p in (x.get("spotify_title") or x["title"], x.get("artists"), link) if p))
+    print(t("spotify.show_how", command=COMMAND))
+    if summary is not None:
+        summary.update({"new": 0, "target": SHOW, "ids": []})
     return 0
 
 
@@ -755,6 +870,7 @@ def main(argv=None, hint=True, summary=None, only=None, **settings):
     try:
         if args.playlist is not None:
             settings.setdefault("playlist_name", args.playlist)
+            settings.setdefault("save_to", PLAYLIST)
         sp = Spotify(data_dir(), **settings)
         return run(data_dir(), args.apply, args.max, args.login, sp=sp, hint=hint, summary=summary, only=only)
     except SpotifyError as e:

@@ -104,6 +104,7 @@ class ChoiceTest(unittest.TestCase):
 
 class RunBase(unittest.TestCase):
     PLAYLIST = PLAYLIST
+    SAVE_TO = "playlist"  # the tests from before the setting existed test the playlist; LikedTest sets "liked"
 
     def setUp(self):
         self.fake = FakeSpotify(page_max=2)
@@ -111,9 +112,11 @@ class RunBase(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.data = Path(self.tmp.name) / "data"
         self.data.mkdir()
+        self.env_file = Path(self.tmp.name) / "none.env"  # no Client ID in it (the environment has it)
+        self.env_file.write_text(f"SAVE_TO={self.SAVE_TO}\n", encoding="utf-8")
         self.env = mock.patch.dict(os.environ, {
             "TTS_DATA_DIR": str(self.data), "SPOTIFY_CLIENT_ID": CLIENT_ID,
-            "TTS_ENV_FILE": str(Path(self.tmp.name) / "none.env"),
+            "TTS_ENV_FILE": str(self.env_file),
             "TTS_STATE_DIR": str(Path(self.tmp.name) / "state")})
         self.env.start()
         i18n.set_language("en")

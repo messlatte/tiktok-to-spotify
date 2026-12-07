@@ -2,15 +2,15 @@
 
 [English](README.md)
 
-Du hast auf TikTok Hunderte Sounds gespeichert und willst die Songs dahinter in einer Spotify-Playlist haben. Die
+Du hast auf TikTok Hunderte Sounds gespeichert und willst die Songs dahinter auf Spotify haben. Die
 meisten Tools suchen dafür den Titel auf Spotify und nehmen den ersten Treffer. So landet oft die langsame Version in
 der Playlist, obwohl du die schnelle gespeichert hast, oder ein Remix des Originals.
 
 Dieses Tool fügt einen Song nur dann selbst hinzu, wenn alles auf dieselbe Aufnahme hindeutet: Es ist ein offizieller
 TikTok-Sound (ein Song aus TikToks Musikbibliothek), den TikTok mit einem Spotify-Song verknüpft, die Titel stimmen
 samt Version überein, und mindestens ein Künstler ist derselbe. Über alle anderen Sounds entscheidest du auf einer Seite, die auf deinem Rechner läuft. Dort
-hörst du den TikTok-Ausschnitt neben dem Spotify-Vorschlag. In deine Playlist kommt erst etwas, wenn du die Liste
-gesehen und zugestimmt hast.
+hörst du den TikTok-Ausschnitt neben dem Spotify-Vorschlag. In deine Lieblingssongs oder eine Playlist kommt erst
+etwas, wenn du die Liste gesehen und zugestimmt hast.
 
 ## Vorher wissen: die Risiken
 
@@ -35,9 +35,11 @@ Das Projekt gehört weder zu TikTok noch zu Spotify.
 - Deinen TikTok-Datenexport im JSON-Format. In der TikTok-App gehst du auf Profil → ☰ → Einstellungen und
   Datenschutz → Konto → Deine Daten herunterladen. Wähl JSON, fordere die Daten an und lade die Datei herunter,
   sobald TikTok sie bereitgestellt hat. Das dauert ein paar Stunden bis Tage.
-- Spotify Premium. Du brauchst eine eigene Spotify-Entwickler-App, und Spotify lässt solche Apps nur für Besitzer mit
-  Premium laufen. Eine gemeinsame App für alle geht nicht, weil eine App im Development Mode höchstens fünf Nutzer
-  haben darf. Die Einrichtung führt dich durch das Anlegen deiner App, das dauert etwa fünf Minuten.
+- Spotify Premium, wenn das Tool die Songs für dich speichern soll (in deinen Lieblingssongs oder einer Playlist).
+  Dafür brauchst du eine eigene Spotify-Entwickler-App, und Spotify lässt solche Apps nur für Besitzer mit Premium
+  laufen. Eine gemeinsame App für alle geht nicht, weil eine App im Development Mode höchstens fünf Nutzer haben
+  darf. Die Einrichtung führt dich durch das Anlegen deiner App, das dauert etwa fünf Minuten. Willst du nur eine
+  Liste und speicherst die Songs selbst, brauchst du beides nicht.
 - Python 3.9 oder neuer und Node.js 18 oder neuer.
 - Google Chrome oder den Browser, den Playwright installiert (`npx playwright install chromium`).
 
@@ -80,15 +82,27 @@ Entscheidung zurück). Kennst du den richtigen Song, füg seinen Spotify-Link un
 `./tiktok-to-spotify review` weitermachen. Du kannst auch „Open review page.cmd“ (Windows) oder
 „Open review page.command“ (macOS) doppelklicken.
 
-### 3. Deine Spotify-App einrichten (einmal)
+### 3. Wählen, wohin die Songs kommen, und deine Spotify-App einrichten (einmal)
 
 ```sh
 ./tiktok-to-spotify setup
 ```
 
-Die Einrichtung hat fünf Schritte: Premium, das Entwickler-Dashboard, das Anlegen der App mit der genauen
+Die Einrichtung fragt zuerst, wohin die passenden Songs sollen:
+
+1. In deine Lieblingssongs (Standard).
+2. In eine neue Playlist, die das Tool anlegt. Den Namen wählst du selbst.
+3. Nur anzeigen. Das Tool schreibt nichts in Spotify. Auf der Auswahlseite speicherst du die Songs, die du willst,
+   mit dem + im Spotify-Player, und `add` gibt dir die Liste mit Links aus.
+
+Für 1 und 2 braucht der Besitzer der App Spotify Premium, und du brauchst eine eigene Entwickler-App (höchstens fünf
+Nutzer pro App). Für 3 brauchst du beides nicht, und die Einrichtung ist sofort fertig.
+
+Bei 1 und 2 folgen fünf Schritte: Premium, das Entwickler-Dashboard, das Anlegen der App mit der genauen
 Redirect-Adresse, das Einfügen der Client-ID (das Tool prüft, ob sie die richtige Form hat) und eine Test-Anmeldung,
-die die ganze Einrichtung prüft.
+die die ganze Einrichtung prüft. Deine Wahl steht danach als `SAVE_TO` in `.env` (`liked`, `playlist` oder `show`).
+Willst du sie ändern, führ `setup` noch mal aus. Die Test-Anmeldung holt dann die Rechte, die deine neue Wahl braucht
+(Lieblingssongs und Playlists brauchen verschiedene).
 
 ### 4. Die Songs hinzufügen
 
@@ -96,12 +110,18 @@ die die ganze Einrichtung prüft.
 ./tiktok-to-spotify add
 ```
 
-Zuerst zeigt dir ein Probelauf, welche Songs in welche Playlist kämen. Geschrieben wird erst, wenn du mit Ja
-antwortest. Songs, die schon in der Playlist stehen, kommen nicht noch einmal hinein. Das gilt auch für Songs, die
-ein früherer Lauf hinzugefügt hat und die du seitdem dort entfernt hast.
+Zuerst zeigt dir ein Probelauf, welche Songs hinzukämen. Geschrieben wird erst, wenn du mit Ja antwortest. Songs,
+die schon dort sind, kommen nicht noch einmal hinein. Das gilt auch für Songs, die ein früherer Lauf hinzugefügt hat
+und die du seitdem entfernt hast.
 
-Die Playlist heißt „TikTok Favoriten“. Mit `--playlist "Name"` nimmst du eine andere. Ohne `--playlist` fügt das Tool
-weiter zu der Playlist hinzu, die es zuletzt benutzt hat, auch wenn du sie in Spotify umbenannt hast.
+Bei den Lieblingssongs fragt das Tool zuerst, weil es sie nicht in einem Rutsch wieder entfernen kann und sich die
+neuen mit den Songs mischen, die schon in deinen Lieblingssongs sind. Prüf die Liste also, bevor du Ja sagst. Willst
+du die neuen getrennt halten, nimm eine Playlist.
+
+Die Playlist heißt „TikTok Favoriten“, außer du hast beim Einrichten einen anderen Namen gewählt. Mit
+`--playlist "Name"` fügst du für einen Lauf zu einer anderen Playlist hinzu, auch wenn du Lieblingssongs gewählt
+hast. Ohne `--playlist` fügt das Tool weiter zu der Playlist hinzu, die es zuletzt benutzt hat, auch wenn du sie in
+Spotify umbenannt hast.
 
 Das Tool bittet Spotify, die neue Playlist nicht in deinem Profil zu zeigen. Ganz privat können Apps eine Playlist
 aber nicht anlegen: Wer den Link hat, kann sie öffnen. Willst du das ändern, öffne die Playlist in Spotify und wähl
@@ -113,8 +133,8 @@ aber nicht anlegen: Wer den Link hat, kann sie öffnen. Willst du das ändern, �
 |---|---|
 | `./tiktok-to-spotify <export>` | Export einlesen, jeden Sound nachschlagen, einordnen und die Auswahlseite öffnen |
 | `./tiktok-to-spotify review` | Die Auswahlseite wieder öffnen (`--stop` beendet ihren Hintergrund-Server) |
-| `./tiktok-to-spotify setup` | Deine eigene Spotify-App Schritt für Schritt einrichten |
-| `./tiktok-to-spotify add` | Zeigen, was hinzugefügt würde, und es nach deiner Zustimmung hinzufügen (`--apply` fragt nicht nach, `--max N` begrenzt die Anzahl, `--playlist "Name"` wählt eine andere Playlist) |
+| `./tiktok-to-spotify setup` | Wählen, wohin die Songs kommen, und deine eigene Spotify-App Schritt für Schritt einrichten |
+| `./tiktok-to-spotify add` | Zeigen, was hinzugefügt würde, und es nach deiner Zustimmung hinzufügen (`--apply` fragt nicht nach, `--max N` begrenzt die Anzahl, `--playlist "Name"` fügt für diesen Lauf zu einer Playlist hinzu). Bei „Nur anzeigen“ gibt es die Liste mit Links aus |
 | `./tiktok-to-spotify login` | Neu bei Spotify anmelden |
 | `./tiktok-to-spotify status` | Zeigen, was erledigt ist und was als Nächstes kommt |
 | `./tiktok-to-spotify check` | Python, Node.js, Playwright und den Browser prüfen |
@@ -138,12 +158,12 @@ Spotify-Anmeldung liegt außerhalb davon, damit sie nicht aus Versehen in einem 
 - macOS: `~/Library/Application Support/tiktok-to-spotify/spotify_token.json`
 - Linux: `$XDG_STATE_HOME/tiktok-to-spotify/` oder `~/.local/state/tiktok-to-spotify/`
 
-Die Client-ID deiner Spotify-App steht in `.env`, auch diese Datei ignoriert Git. Die Anmeldung läuft über PKCE,
-deshalb gibt es kein Client Secret, das du geheim halten müsstest.
+Die Client-ID deiner Spotify-App und deine Wahl, wohin die Songs kommen, stehen in `.env`, auch diese Datei ignoriert
+Git. Die Anmeldung läuft über PKCE, deshalb gibt es kein Client Secret, das du geheim halten müsstest.
 
 Das Tool verbindet sich mit tiktok.com und den Medienservern von TikTok (immer eine Sound-Seite mit Ausschnitt und
 Cover nach der anderen), mit open.spotify.com (die vorgeschlagenen Songs) und mit der Anmeldung und der Web API von
-Spotify (deine Playlist). Die Auswahlseite lädt den Spotify-Player erst, wenn du darauf klickst.
+Spotify (deine Lieblingssongs oder Playlist, bei „Nur anzeigen“ entfällt das). Die Auswahlseite lädt den Spotify-Player erst, wenn du darauf klickst.
 
 ## Tests
 
