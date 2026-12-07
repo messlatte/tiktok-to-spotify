@@ -487,8 +487,9 @@ class CommandTest(unittest.TestCase):
 
     def test_double_click_files_start_without_arguments(self):
         root = Path(cli.__file__).resolve().parent.parent
-        cmd = (root / "Open review page.cmd").read_text(encoding="utf-8")
-        sh = (root / "Open review page.command").read_text(encoding="utf-8")
+        cmd = (root / "Start.cmd").read_text(encoding="utf-8")
+        sh = (root / "Start.command").read_text(encoding="utf-8")
+        self.assertEqual(sorted(p.name for p in root.glob("Open review page*")), [], "old names are gone")
         self.assertIn('call "%~dp0tiktok-to-spotify.cmd"\n', cmd.replace("\r\n", "\n"))
         self.assertIn('"$DIR/tiktok-to-spotify" ||', sh)
 
