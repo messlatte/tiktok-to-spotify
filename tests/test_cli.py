@@ -87,6 +87,32 @@ class StatusTest(Base):
         self.assertIn("--help", self.err)
 
 
+class PortTest(Base):
+    """The start page's port can be moved: another program may hold 8765 (AnkiConnect does by default)."""
+
+    def test_the_main_command_takes_a_port(self):
+        with mock.patch("tiktok_to_spotify.launcher.main", return_value=0) as start:
+            self.assertEqual(cli.main(["--port", "19187"]), 0)
+            self.assertEqual(cli.main([]), 0)
+        self.assertEqual(start.call_args_list, [mock.call(["launcher", "--port", "19187"]), mock.call(["launcher"])])
+
+    def test_a_port_before_the_command_counts_for_it(self):
+        seen = []
+        with mock.patch.object(cli, "cmd_review", side_effect=lambda args: seen.append(args.port) or 0):
+            self.assertEqual(cli.main(["--port", "19187", "review", "--stop"]), 0)
+            self.assertEqual(cli.main(["review", "--stop", "--port", "19186"]), 0)
+            self.assertEqual(cli.main(["review", "--stop"]), 0)
+        self.assertEqual(seen, [19187, 19186, None])
+
+    def test_a_port_before_the_export_still_reads_the_export(self):
+        seen = []
+        with mock.patch.object(cli, "cmd_run", side_effect=lambda args: seen.append((args.export, args.port)) or 0):
+            self.assertEqual(cli.main(["--port", "19187", "my-export.zip"]), 0)
+            self.assertEqual(cli.main(["--port=19186", "my-export.zip"]), 0)
+            self.assertEqual(cli.main(["my-export.zip", "--port", "19185"]), 0)
+        self.assertEqual(seen, [("my-export.zip", 19187), ("my-export.zip", 19186), ("my-export.zip", 19185)])
+
+
 class RunTest(Base):
     def test_missing_export_is_run_implicitly_and_explained(self):
         self.assertEqual(self.run_cli(str(Path(self.tmp.name) / "missing.zip")), 1)

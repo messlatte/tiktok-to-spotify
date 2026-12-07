@@ -78,6 +78,7 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("review-server.log", str(error.exception))
         self.assertIn(str(port), str(error.exception))
         self.assertIn("exited immediately", str(error.exception))
+        self.assertIn("--port 8770", str(error.exception))  # the way out, and the main command really has it
 
     def test_busy_port_message_in_german(self):
         i18n.set_language("de")

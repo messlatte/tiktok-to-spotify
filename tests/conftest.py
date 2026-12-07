@@ -18,4 +18,6 @@ if str(ROOT) not in sys.path:
 os.environ.setdefault("TTS_LANG", "en")
 os.environ.setdefault("TTS_QUIET", "1")
 os.environ.setdefault("TTS_STATE_DIR", tempfile.mkdtemp(prefix="tts-state-"))
+# without this, a test that forgets the variable would use <checkout>/data, which may hold the developer's real run
+os.environ.setdefault("TTS_DATA_DIR", tempfile.mkdtemp(prefix="tts-data-"))
 os.environ.setdefault("TTS_ENV_FILE", str(Path(tempfile.mkdtemp(prefix="tts-env-")) / "none.env"))

@@ -36,9 +36,10 @@ SOFTWARE.
 ## omkarcloud/tiktok-scraper (MIT): idea only
 
 The field mapping of `tt2dsp.tt_to_dsp_song_infos[]` (`platform 1` = Apple Music, `platform 3` = Spotify) in
-`node/metadata_logic.mjs` follows `tiktok/parsers.py` of https://github.com/omkarcloud/tiktok-scraper. No code was
-copied.
+`tiktok_to_spotify/tiktok_metadata.py` (and its Node.js reference `node/metadata_logic.mjs`) follows
+`tiktok/parsers.py` of https://github.com/omkarcloud/tiktok-scraper. No code was copied.
 
 ## Playwright (Apache-2.0)
 
-Installed by `npm install` as a dependency, not shipped in this repository: https://github.com/microsoft/playwright
+Installed by pip as a dependency of the tool (and by `npm ci` for the developer tests), not shipped in this
+repository: https://github.com/microsoft/playwright

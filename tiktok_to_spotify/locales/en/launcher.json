@@ -2,7 +2,7 @@
   "already_running": "Already running: {url}",
   "started": "Started (keeps running in the background): {url}",
   "error": "Error: {message}",
-  "exited": "The server exited immediately (code {code}), probably port {port} is used by another program. Log: {log}",
+  "exited": "The server exited immediately (code {code}), probably because another program uses port {port}. Start the tool on another port, for example with `{command} --port 8770`. Log: {log}",
   "no_answer": "The server does not answer after {seconds} s. Log: {log}",
   "stop_not_running": "No review server is running on port {port}.",
   "stop_no_pid": "A review server answers on port {port}, but there is no pid file ({pidfile}), so it can't be stopped from here. It stops when you restart the computer.",

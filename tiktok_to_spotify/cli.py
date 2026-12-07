@@ -291,7 +291,8 @@ def cmd_start(args):
     the whole setup and run happen in the browser."""
     from . import launcher
 
-    return launcher.main(["launcher"])
+    port = getattr(args, "start_port", None)
+    return launcher.main(["launcher"] + (["--port", str(port)] if port is not None else []))
 
 
 def cmd_status(args, out=print):
@@ -378,6 +379,8 @@ class _Parser(argparse.ArgumentParser):
 def build_parser():
     p = _Parser(prog=COMMAND, description=t("cli.help_description"), allow_abbrev=False)
     p.add_argument("--lang", choices=i18n.LANGUAGES, help=t("cli.help_lang"))
+    # another program may hold 8765 (the Anki add-on AnkiConnect does by default): the start page needs a way out
+    p.add_argument("--port", type=int, dest="start_port", help=t("cli.help_port"))
     sub = p.add_subparsers(dest="command", metavar="<command>", parser_class=_Parser)
 
     r = sub.add_parser("run", help=t("cli.help_run"), description=t("cli.help_run"), allow_abbrev=False)
@@ -435,12 +438,15 @@ def main(argv=None):
             return 2
         i18n.set_language(lang)
         os.environ["TTS_LANG"] = lang
-    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
-        argv = ["run", *argv]  # `tiktok-to-spotify my-export.zip`
+    lead = 2 if argv[:1] == ["--port"] else 1 if argv[:1] and argv[0].startswith("--port=") else 0
+    if len(argv) > lead and argv[lead] not in COMMANDS and not argv[lead].startswith("-"):
+        argv = [*argv[:lead], "run", *argv[lead:]]  # `tiktok-to-spotify my-export.zip`, also after --port N
     try:
         args = build_parser().parse_args(argv)
     except SystemExit as e:
         return e.code if isinstance(e.code, int) else 2
+    if getattr(args, "port", 0) is None and args.start_port is not None:
+        args.port = args.start_port  # `tiktok-to-spotify --port 8770 review` means the same as `review --port 8770`
     handlers = {"run": cmd_run, "review": cmd_review, "add": cmd_add, "setup": cmd_setup, "login": cmd_login,
                 "status": cmd_status, "check": cmd_check, None: cmd_start}
     try:
