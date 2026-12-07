@@ -79,16 +79,25 @@ stop it or restart your computer, and it does not start again by itself. To stop
 If another program already uses port 8765 (the Anki add-on AnkiConnect does, for example), the tool says so. Then
 start it with `tiktok-to-spotify --port 8770` and add the same `--port 8770` whenever you start or stop it.
 
-To update later, run `pip install --force-reinstall` and the same address (with pipx:
-`pipx reinstall tiktok-to-spotify`). To remove the tool, stop it with `tiktok-to-spotify review --stop`, then run
-`pip uninstall tiktok-to-spotify` (with pipx: `pipx uninstall tiktok-to-spotify`). Your data and your Spotify login
-stay in the folder listed under "Where your data is kept"; delete it if you want. To take back the tool's access to
-your Spotify account, open [spotify.com/account/apps](https://www.spotify.com/account/apps/) and remove it there.
+To update later, run the install command again with `--force-reinstall`:
+
+```sh
+pip install --force-reinstall https://github.com/messlatte/tiktok-to-spotify/archive/refs/heads/main.zip
+```
+
+With pipx, run `pipx reinstall tiktok-to-spotify` instead.
+
+To remove the tool, stop it with `tiktok-to-spotify review --stop`, then run `pip uninstall tiktok-to-spotify`
+(with pipx: `pipx uninstall tiktok-to-spotify`). pip leaves Playwright installed; remove it with
+`pip uninstall playwright` if nothing else needs it. Your data and your Spotify login stay in the folder listed
+under "Where your data is kept"; delete it if you want. To take back the tool's access to your Spotify account,
+open [spotify.com/account/apps](https://www.spotify.com/account/apps/) and remove the app with the name you gave it
+during setup.
 
 ### Start by double-click instead
 
 You can also download this project from GitHub (green "Code" button, then "Download ZIP"), unpack it and
-double-click `Start.cmd` (Windows) or `Start.command` (Mac) instead of using pip. Both are short text files that you can open in an editor
+double-click `Start.cmd` (Windows) or `Start.command` (Mac) instead of installing the tool with pip. Both are short text files that you can open in an editor
 and read. You still need Python, and once Playwright, the part the tool uses to open TikTok pages in a browser: run
 `pip install playwright` in a terminal (on a Mac `python3 -m pip install playwright`). The page tells you if it is
 missing.

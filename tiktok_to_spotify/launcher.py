@@ -76,7 +76,8 @@ def start(port: int = PORT, wait: float = 15.0):
             process = spawn(getattr(subprocess, "CREATE_BREAKAWAY_FROM_JOB", 0))
         except OSError:  # the job does not allow breaking away
             process = spawn(0)
-    pid_path().write_text(str(process.pid), encoding="ascii")
+    # The server writes its own pid once the port is bound. Writing the pid here would overwrite the file of a
+    # server already running on another port when this start fails because the port is busy.
     end = time.monotonic() + wait
     while time.monotonic() < end:
         if is_running(port):
@@ -94,8 +95,7 @@ def stop(port: int = PORT, wait: float = 10.0):
     Returns (code, message)."""
     pid_file = pid_path()
     reported = server_pid(port)
-    if reported is None:
-        pid_file.unlink(missing_ok=True)  # stale: the process it names is gone or no longer ours
+    if reported is None:  # keep the pid file: it may belong to our server on another port
         return 0, t("launcher.stop_not_running", port=port)
     try:
         pid = int(pid_file.read_text(encoding="ascii").strip())

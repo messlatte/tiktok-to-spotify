@@ -80,6 +80,29 @@ class LauncherTest(unittest.TestCase):
         self.assertIn("exited immediately", str(error.exception))
         self.assertIn("--port 8770", str(error.exception))  # the way out, and the main command really has it
 
+    def test_a_failed_start_on_a_busy_port_keeps_the_running_server_stoppable(self):
+        port = free_port()
+        self.start_server(port)  # the tool already runs on its other port
+        busy = free_port()
+        with socket.socket() as foreign:  # someone starts it again without --port, and that port is taken
+            foreign.bind(("127.0.0.1", busy))
+            foreign.listen(1)
+            with self.assertRaises(RuntimeError):
+                launcher.start(busy, wait=15)
+        code, message = launcher.stop(port)
+        self.assertEqual(code, 0, message)
+        self.assertFalse(launcher.is_running(port))
+
+    def test_stop_on_the_wrong_port_keeps_the_server_on_the_other_port_stoppable(self):
+        port = free_port()
+        self.start_server(port)
+        code, message = launcher.stop(free_port())  # e.g. review --stop without the --port it was started with
+        self.assertEqual(code, 0, message)
+        self.assertIn("No review server is running", message)
+        code, message = launcher.stop(port)
+        self.assertEqual(code, 0, message)
+        self.assertFalse(launcher.is_running(port))
+
     def test_busy_port_message_in_german(self):
         i18n.set_language("de")
         port = free_port()

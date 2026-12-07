@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "tiktok-to-spotify"
 version = "0.1.0"
-description = "Reads the favourite sounds from your TikTok data export and adds the exact same songs to your Spotify Liked Songs or a playlist."
+description = "Finds the songs behind your saved TikTok sounds on Spotify and adds them to your Liked Songs or a playlist after you have checked the list on a local page."
 readme = "README.md"
 # The current Playwright for Python (1.65.3) needs Python 3.10 or newer; our own code needs nothing newer.
 requires-python = ">=3.10"
