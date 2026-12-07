@@ -1,6 +1,6 @@
 """Guided setup (`tiktok-to-spotify setup`): where the songs go, then the user's own Spotify app.
 
-First question: Liked Songs (default), a new playlist, or just show them (SAVE_TO=liked|playlist|show in .env). "Just
+First question: Liked Songs (default), a new playlist, or just show them (SAVE_TO=liked|playlist|show in the settings file, see spotify_add.env_file()). "Just
 show" needs no Spotify app and ends there. For the other two: Spotify's Development Mode allows only a few users per
 app, so there is no shared app: everybody creates their own (about five minutes, once). Each step checks what it can:
 the redirect port is free, the Client ID has the right form, the login works, and the API answers with the new token.
@@ -10,10 +10,11 @@ import re
 import socket
 import tempfile
 import webbrowser
+from importlib import resources
 from pathlib import Path
 
 from .i18n import t
-from .paths import ROOT, data_dir, read_json, write_json_atomic
+from .paths import data_dir, read_json, write_json_atomic
 from . import spotify_add
 
 DASHBOARD = "https://developer.spotify.com/dashboard"
@@ -92,16 +93,20 @@ def write_client_id(path, client_id):
     write_env_value(path, "SPOTIFY_CLIENT_ID", client_id.strip())
 
 
+def settings_template():
+    """The commented starting point of a new settings file: settings_template.txt inside the package (a copy of
+    .env.example, which pip doesn't ship)."""
+    return resources.files("tiktok_to_spotify").joinpath("settings_template.txt").read_text(encoding="utf-8-sig")
+
+
 def write_env_value(path, key, value):
-    """Set KEY=value in the .env file, keep every other line. Starts from .env.example if there is no .env.
-    Written atomically (temp file + replace)."""
+    """Set KEY=value in the settings file, keep every other line. Starts from settings_template.txt if there is no
+    file yet. Pass spotify_add.env_file() as the path. Written atomically (temp file + replace)."""
     path = Path(path)
     if path.is_file():
         lines = path.read_text(encoding="utf-8-sig").splitlines()
-    elif (ROOT / ".env.example").is_file():
-        lines = (ROOT / ".env.example").read_text(encoding="utf-8-sig").splitlines()
     else:
-        lines = []
+        lines = settings_template().splitlines()
     new_line = f"{key}={value}"
     pattern = spotify_add.env_line_re(key)  # the line `add` reads, however it is spelled
     for i, line in enumerate(lines):
@@ -205,7 +210,7 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
         output(t("setup.env_override", path=env_path.name))
         client_id = os.environ["SPOTIFY_CLIENT_ID"]
 
-    # the choice counts from here on (an abort before this point leaves .env as it was)
+    # the choice counts from here on (an abort before this point leaves the settings file as it was)
     write_env_value(env_path, "SAVE_TO", save_to)
     if playlist_name is not None:
         remember_playlist_name(playlist_name)

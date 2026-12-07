@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tiktok-to-spotify"
+version = "0.1.0"
+description = "Reads the favourite sounds from your TikTok data export and adds the exact same songs to your Spotify Liked Songs or a playlist."
+readme = "README.md"
+# The current Playwright for Python (1.65.3) needs Python 3.10 or newer; our own code needs nothing newer.
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE", "THIRD_PARTY.md"]
+dependencies = ["playwright>=1.49,<2"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Operating System :: OS Independent",
+    "Environment :: Console",
+]
+
+[project.urls]
+Homepage = "https://github.com/messlatte/tiktok-to-spotify"
+
+[project.scripts]
+tiktok-to-spotify = "tiktok_to_spotify.cli:main"
+
+[tool.setuptools.packages.find]
+# the package and its locale folders (plain folders of JSON, hence namespaces); no tests, no node/
+include = ["tiktok_to_spotify*"]
+namespaces = true
+
+[tool.setuptools.package-data]
+# the texts, and the commented starting point of a new settings file (a copy of .env.example)
+tiktok_to_spotify = ["locales/*/*.json", "settings_template.txt"]

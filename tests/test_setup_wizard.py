@@ -54,7 +54,7 @@ class EnvFileTest(unittest.TestCase):
     def test_starts_from_the_example(self):
         setup_wizard.write_client_id(self.env, HEX)
         text = self.env.read_text(encoding="utf-8")
-        example = (paths.ROOT / ".env.example").read_text(encoding="utf-8")
+        example = setup_wizard.settings_template()
         self.assertEqual(text.count("SPOTIFY_CLIENT_ID="), 1)
         self.assertIn("SPOTIFY_CLIENT_ID=" + HEX, text)
         self.assertTrue(text.startswith(example.split("SPOTIFY_CLIENT_ID=")[0]))  # the comment is kept

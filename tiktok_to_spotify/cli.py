@@ -8,30 +8,29 @@
                                         your own Spotify app, step by step (once)
   tiktok-to-spotify login               log in to Spotify again
   tiktok-to-spotify status              what's done and what comes next (also: no command at all)
-  tiktok-to-spotify check               check Python, Node, Playwright and the browser
+  tiktok-to-spotify check               check Python, Playwright and the browser
   --lang en|de                          language of the messages (default: your system's)
 
 Each step of `run` is its own process (like the separate scripts before), so a crash in one step can't leave the
 others half done; the exit code of the first failing step is passed on (2 = TikTok showed a captcha or stopped
-answering, see node/tiktok_metadata.mjs).
+answering, see tiktok_metadata.py).
 """
 import argparse
 import contextlib
+import importlib.util
 import io
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 from . import i18n, pipeline
 from .i18n import t
-from .paths import ROOT, data_dir, read_json, user_state_dir
+from .paths import checkout_dir, data_dir, read_json, user_state_dir
 
 COMMAND = i18n.COMMAND
 COMMANDS = ("run", "review", "add", "setup", "login", "status", "check")
-NODE_SCRIPT = pipeline.NODE_SCRIPT
-MIN_NODE = 18
+MIN_PYTHON = (3, 10)  # what the current Playwright for Python needs
 
 
 def interactive():
@@ -60,47 +59,40 @@ def ask(question, default=False, input_fn=input):
 
 # ---------------------------------------------------------------- prerequisites
 
-def node_version():
-    node = shutil.which("node")
-    if not node:
-        return None
-    try:
-        out = subprocess.run([node, "--version"], capture_output=True, text=True, timeout=20).stdout.strip()
-        return int(out.lstrip("v").split(".")[0]), out
-    except (OSError, ValueError, subprocess.SubprocessError):
-        return None
+def browser_version():
+    """Starts the browser `run` would use for a moment. Returns its version, or raises tiktok_metadata.BrowserMissing."""
+    from playwright.sync_api import sync_playwright
+
+    from . import tiktok_metadata
+
+    with sync_playwright() as p:
+        browser = tiktok_metadata.launch_browser(p)
+        try:
+            return browser.version
+        finally:
+            browser.close()
 
 
 def check_prerequisites(with_browser=False, out=print):
-    """Prints one line per prerequisite. Returns True when everything needed for `run` is there."""
+    """Prints one line per prerequisite. Returns True when everything needed for `run` is there: Python, Playwright
+    for Python and (with_browser) a browser that starts."""
     ok = True
     py = sys.version_info
     out(t("cli.check_python", version=f"{py.major}.{py.minor}.{py.micro}"))
-    if py < (3, 9):
+    if py < MIN_PYTHON:
         out(t("cli.check_python_old"))
         ok = False
-    node = node_version()
-    if node is None:
-        out(t("cli.check_node_missing"))
-        return False
-    out(t("cli.check_node", version=node[1]))
-    if node[0] < MIN_NODE:
-        out(t("cli.check_node_old", minimum=MIN_NODE))
-        ok = False
-    if not (ROOT / "node_modules" / "playwright").is_dir():
+    if importlib.util.find_spec("playwright") is None:
         out(t("cli.check_playwright_missing"))
         return False
     out(t("cli.check_playwright"))
     if with_browser:
-        probe = ("import('./node/browser.mjs').then(async (m) => { const b = await m.launchBrowser(); "
-                 "console.log(b.version()); await b.close(); }).catch((e) => { console.error(e.message); "
-                 "process.exit(1); })")
-        r = subprocess.run(["node", "--input-type=module", "-e", probe], cwd=ROOT, capture_output=True, text=True,
-                           encoding="utf-8", timeout=120)
-        if r.returncode == 0:
-            out(t("cli.check_browser", version=r.stdout.strip()))
-        else:
-            out(r.stderr.strip() or t("browser.missing"))
+        from . import tiktok_metadata
+
+        try:
+            out(t("cli.check_browser", version=browser_version()))
+        except tiktok_metadata.BrowserMissing as e:
+            out(str(e))
             ok = False
     return ok
 
@@ -109,7 +101,7 @@ def check_prerequisites(with_browser=False, out=print):
 
 def _step(number, total, name, command, env):
     print("\n" + t("cli.step", number=number, total=total, name=name), flush=True)
-    r = subprocess.run(command, cwd=ROOT, env=env)
+    r = subprocess.run(command, cwd=checkout_dir(), env=env)
     if r.returncode != 0:
         print("\n" + t("cli.step_failed", name=name, code=r.returncode), file=sys.stderr)
     return r.returncode
@@ -118,8 +110,9 @@ def _step(number, total, name, command, env):
 def _env():
     env = dict(os.environ)
     env["TTS_LANG"] = i18n.language()
-    existing = env.get("PYTHONPATH")
-    env["PYTHONPATH"] = str(ROOT) + (os.pathsep + existing if existing else "")
+    if checkout_dir():  # the starters run the checkout without installing it; an installed package needs no help
+        existing = env.get("PYTHONPATH")
+        env["PYTHONPATH"] = str(checkout_dir()) + (os.pathsep + existing if existing else "")
     return env
 
 
@@ -178,7 +171,7 @@ def cmd_review(args):
         command.append("--stop")
     if args.no_browser:
         command.append("--no-browser")
-    return subprocess.run(command, cwd=ROOT, env=_env()).returncode
+    return subprocess.run(command, cwd=checkout_dir(), env=_env()).returncode
 
 
 def cmd_add(args, input_fn=input, settings=None):
@@ -205,7 +198,8 @@ def cmd_add(args, input_fn=input, settings=None):
         spotify_add.read_client_id()
     except spotify_add.SpotifyError:
         if not talk:
-            print(t("spotify.error", message=t("spotify.client_id_missing", command=COMMAND)), file=sys.stderr)
+            missing = t("spotify.client_id_missing", command=COMMAND, path=spotify_add.env_file())
+            print(t("spotify.error", message=missing), file=sys.stderr)
             return 1
         print(t("cli.add_needs_setup"))
         if not ask(t("cli.ask_setup_now"), default=True, input_fn=input_fn):

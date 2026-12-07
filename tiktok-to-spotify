@@ -4,9 +4,9 @@ DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 PYTHONPATH="$DIR${PYTHONPATH:+:$PYTHONPATH}"
 export PYTHONPATH
 for py in python3 python; do
-  if "$py" -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" >/dev/null 2>&1; then
+  if "$py" -c "import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)" >/dev/null 2>&1; then
     exec "$py" -m tiktok_to_spotify "$@"
   fi
 done
-echo "Python 3.9 or newer not found. Install it from python.org." >&2
+echo "Python 3.10 or newer not found. Install it from python.org." >&2
 exit 1

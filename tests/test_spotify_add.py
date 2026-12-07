@@ -528,10 +528,10 @@ class TokenPathTest(unittest.TestCase):
 
     def test_repository_data_maps_to_user_state_dir(self):
         with tempfile.TemporaryDirectory() as t, mock.patch.dict(os.environ, {"TTS_STATE_DIR": t}):
-            place = sa.token_path(sa.ROOT / "data")
+            place = sa.token_path(paths.ROOT / "data")
             self.assertEqual(place, paths.user_state_dir() / "spotify_token.json")
             self.assertEqual(place, Path(t) / "spotify_token.json")
-            self.assertFalse(place.resolve().is_relative_to(sa.ROOT.resolve()), "token must not be in the repository")
+            self.assertFalse(place.resolve().is_relative_to(paths.ROOT.resolve()), "token must not be in the repository")
 
     def test_other_data_stays(self):
         with tempfile.TemporaryDirectory() as t:
@@ -678,7 +678,7 @@ class OutputEncodingTest(unittest.TestCase):
             env = {k: v for k, v in os.environ.items() if k not in ("SPOTIFY_CLIENT_ID", "PYTHONUTF8")}
             env.update({"PYTHONIOENCODING": "cp1252", "TTS_DATA_DIR": str(data), "TTS_LANG": "en",
                         "TTS_ENV_FILE": str(Path(t) / "none.env"), "TTS_STATE_DIR": str(Path(t) / "state")})
-            r = subprocess.run([sys.executable, "-m", "tiktok_to_spotify.spotify_add"], env=env, cwd=str(sa.ROOT),
+            r = subprocess.run([sys.executable, "-m", "tiktok_to_spotify.spotify_add"], env=env, cwd=str(paths.ROOT),
                                capture_output=True, timeout=60)
             output = r.stdout.decode("utf-8")
             self.assertEqual(r.returncode, 0, r.stderr.decode("utf-8", "replace"))

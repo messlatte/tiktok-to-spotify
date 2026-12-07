@@ -1,0 +1,8 @@
+# The source distribution holds the package, the licence files and the readme, nothing else:
+# no tests (setuptools adds tests/test*.py by default), no node/ developer helpers, no data, no settings.
+prune tests
+prune node
+prune scripts
+prune data
+prune export
+global-exclude .env .env.* *.zip spotify_token*.json

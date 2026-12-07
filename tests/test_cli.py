@@ -114,7 +114,7 @@ class RunTest(Base):
             self.assertEqual(self.run_cli("--lang", "de", str(export), "--no-browser", "--port", "9123"), 0)
         names = [" ".join(map(str, c[0][1:])) for c in calls]
         self.assertEqual([n.split()[1] if n.startswith("-m") else Path(n.split()[0]).name for n in names],
-                         ["tiktok_to_spotify.export_reader", "tiktok_metadata.mjs", "tiktok_to_spotify.spotify_pages",
+                         ["tiktok_to_spotify.export_reader", "tiktok_to_spotify.tiktok_metadata", "tiktok_to_spotify.spotify_pages",
                           "tiktok_to_spotify.classify", "tiktok_to_spotify.review_page", "tiktok_to_spotify.launcher"])
         self.assertTrue(names[0].endswith(str(export.resolve())))
         self.assertIn("--no-browser", names[-1])
@@ -124,7 +124,7 @@ class RunTest(Base):
     def test_captcha_stop_passes_exit_2_and_says_how_to_resume(self):
         export = Path(self.tmp.name) / "export.zip"
         export.write_bytes(b"x")
-        calls, run = self.fake_steps(fail_at="tiktok_metadata.mjs", code=2)
+        calls, run = self.fake_steps(fail_at="tiktok_to_spotify.tiktok_metadata", code=2)
         with mock.patch.object(cli, "check_prerequisites", return_value=True), \
                 mock.patch.object(cli.subprocess, "run", side_effect=run):
             self.assertEqual(self.run_cli("run", str(export), "--accept-missing"), 2)
@@ -263,6 +263,101 @@ class AddTest(Base):
         self.assertEqual(self.add(["n"], interactive=True), 1)
         self.assertIn("your own Spotify app", self.out)
         self.assertEqual(self.fake.calls(), [])
+
+
+class CheckTest(Base):
+    """`check`: Python, Playwright for Python, a browser that starts. No Node.js any more."""
+
+    def lines(self, **kw):
+        out = []
+        ok = cli.check_prerequisites(out=out.append, **kw)
+        return ok, out
+
+    def test_no_node_anywhere(self):
+        with mock.patch.object(cli.subprocess, "run", side_effect=AssertionError("no process may be started")):
+            ok, out = self.lines()
+        self.assertTrue(ok)
+        self.assertEqual(len(out), 2)
+        self.assertRegex(out[0], r"^Python 3\.\d+\.\d+: ok$")
+        self.assertEqual(out[1], "Playwright: ok")
+        self.assertFalse(hasattr(cli, "NODE_SCRIPT") or hasattr(cli, "node_version"))
+        self.assertNotIn("Node", " ".join(out))
+
+    def test_old_python_is_named_with_the_version_needed(self):
+        with mock.patch.object(cli, "MIN_PYTHON", (99, 0)):
+            ok, out = self.lines()
+        self.assertFalse(ok)
+        self.assertIn("This needs Python 3.10 or newer.", out)
+
+    def test_playwright_missing_says_how_to_install_it(self):
+        with mock.patch.object(cli.importlib.util, "find_spec", return_value=None):
+            ok, out = self.lines(with_browser=True)
+        self.assertFalse(ok)
+        self.assertEqual(out[-1], "Playwright for Python isn't installed. Run `pip install playwright`.")
+        self.assertEqual(len(out), 2, "stops before the browser")
+
+    def test_browser_ok_shows_its_version(self):
+        with mock.patch.object(cli, "browser_version", return_value="131.0"):
+            ok, out = self.lines(with_browser=True)
+        self.assertTrue(ok)
+        self.assertEqual(out[-1], "Browser: ok (131.0)")
+
+    def test_no_browser_says_the_one_command(self):
+        from tiktok_to_spotify import tiktok_metadata
+
+        missing = tiktok_metadata.BrowserMissing(i18n.t("browser.missing"))
+        with mock.patch.object(cli, "browser_version", side_effect=missing):
+            ok, out = self.lines(with_browser=True)
+        self.assertFalse(ok)
+        self.assertIn("python -m playwright install chromium", out[-1])
+
+    def test_a_real_browser_starts_here(self):
+        ok, out = self.lines(with_browser=True)
+        self.assertTrue(ok, out)
+        self.assertRegex(out[-1], r"^Browser: ok \(\d+\.")
+
+    def test_check_command_prints_spotify_line_and_the_verdict(self):
+        from tiktok_to_spotify import tiktok_metadata
+
+        with mock.patch.object(cli, "browser_version", return_value="1.0"):
+            self.assertEqual(self.run_cli("check"), 0)
+        self.assertIn("Browser: ok (1.0)", self.out)
+        self.assertIn("Spotify app: not set up yet", self.out)
+        self.assertIn("Everything you need is there.", self.out)
+        with mock.patch.object(cli, "browser_version", side_effect=tiktok_metadata.BrowserMissing("No browser")):
+            self.assertEqual(self.run_cli("check"), 1)
+        self.assertIn("Something is missing, see above.", self.out)
+
+    def test_german_check_texts(self):
+        i18n.set_language("de")
+        with mock.patch.object(cli.importlib.util, "find_spec", return_value=None):
+            ok, out = self.lines()
+        self.assertEqual(out[-1], "Playwright für Python ist nicht installiert. Führe `pip install playwright` aus.")
+
+
+class StepsRunWhereThePackageIsTest(Base):
+    def test_steps_run_in_the_checkout_or_where_the_user_is(self):
+        export = Path(self.tmp.name) / "export.zip"
+        export.write_bytes(b"x")
+        seen = []
+
+        def run(command, cwd=None, env=None, **kw):
+            seen.append((cwd, env))
+            return SimpleNamespace(returncode=0)
+
+        for checkout in (Path(self.tmp.name), None):
+            seen.clear()
+            with mock.patch.object(cli, "check_prerequisites", return_value=True), \
+                    mock.patch.object(cli, "checkout_dir", return_value=checkout), \
+                    mock.patch.object(cli.subprocess, "run", side_effect=run):
+                self.assertEqual(self.run_cli("run", str(export), "--no-browser"), 0)
+            self.assertTrue(seen)
+            for cwd, env in seen:
+                self.assertEqual(cwd, checkout)
+                if checkout:
+                    self.assertTrue(env["PYTHONPATH"].startswith(str(checkout)))
+                else:
+                    self.assertNotIn(self.tmp.name, env.get("PYTHONPATH", ""), "an installed package needs no PYTHONPATH")
 
 
 if __name__ == "__main__":

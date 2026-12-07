@@ -1,7 +1,7 @@
 """Messages in English and German.
 
 Catalogs live in ``locales/<lang>/<area>.json``; a key is ``"<area>.<name>"`` (``export.read_count`` is the entry
-``read_count`` in ``locales/en/export.json``). The same files are read by the Node scripts (``node/i18n.mjs``) and
+``read_count`` in ``locales/en/export.json``). The same files are read by the Node developer tests (``node/i18n.mjs``) and
 embedded into the review page, so every text exists once per language.
 
 A value is a string with ``{name}`` placeholders, or an object ``{"one": ..., "other": ...}`` that is picked by the
@@ -17,11 +17,24 @@ import os
 import sys
 from pathlib import Path
 
+from .paths import checkout_dir
+
 LANGUAGES = ("en", "de")
 DEFAULT = "en"
-# How the user starts the tool from the repository folder (README: Install). Texts that name a command use {command}.
-# Git Bash and MSYS on Windows set MSYSTEM: there the sh starter works, and the shell would eat a backslash.
-COMMAND = ".\\tiktok-to-spotify.cmd" if os.name == "nt" and not os.environ.get("MSYSTEM") else "./tiktok-to-spotify"
+
+
+def default_command(windows=None, msys=None):
+    """How the user starts the tool. Installed with pip: `tiktok-to-spotify`. From a source checkout: its starter
+    (README: Install). Texts that name a command use {command}. Git Bash and MSYS on Windows set MSYSTEM: there the sh
+    starter works, and the shell would eat a backslash."""
+    if checkout_dir() is None:
+        return "tiktok-to-spotify"
+    windows = os.name == "nt" if windows is None else windows
+    msys = bool(os.environ.get("MSYSTEM")) if msys is None else msys
+    return ".\\tiktok-to-spotify.cmd" if windows and not msys else "./tiktok-to-spotify"
+
+
+COMMAND = default_command()
 LOCALES = Path(__file__).resolve().parent / "locales"
 
 _catalogs = {}

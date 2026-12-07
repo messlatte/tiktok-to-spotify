@@ -1,6 +1,6 @@
 """Adds the right songs to your Liked Songs or a Spotify playlist, or only lists them (standard library only).
 
-Where the songs go is SAVE_TO in .env (the setup asks): liked (also when the key is missing), playlist or show.
+Where the songs go is SAVE_TO in your settings file (env_file() says which; the setup asks): liked (also when the key is missing), playlist or show.
 --playlist NAME means playlist for that run. show writes nothing and needs neither a Client ID nor a login.
 
 The default is a dry run: it shows what would be added and writes nothing. Only --apply writes.
@@ -22,7 +22,7 @@ playlist (--playlist) gets it.
 
 Spotify Web API (2026, after the February migration): GET/POST /me/playlists, GET/POST /playlists/{id}/items,
 PUT /me/library and GET /me/library/contains (Liked Songs; see Spotify._library).
-Login: OAuth authorization code with PKCE, no client secret. SPOTIFY_CLIENT_ID comes from the environment or .env.
+Login: OAuth authorization code with PKCE, no client secret. SPOTIFY_CLIENT_ID comes from the environment or the settings file.
 The token is stored outside the repository (paths.user_state_dir()), so it can't end up in a commit. It carries only
 the scopes of the target (playlist or library). Tokens, client ID and state never appear in output, log or error
 messages; the login address is never printed.
@@ -48,14 +48,14 @@ from pathlib import Path
 
 from . import i18n
 from .i18n import set_language, t, utf8_output
-from .paths import ROOT, data_dir, read_json, user_state_dir, write_json_atomic
+from .paths import checkout_dir, data_dir, read_json, user_state_dir, write_json_atomic
 
 API_URL = "https://api.spotify.com/v1"
 ACCOUNTS_URL = "https://accounts.spotify.com"
 REDIRECT_PORT = 8766
 SCOPES = "playlist-read-private playlist-modify-private playlist-modify-public"
 LIBRARY_SCOPES = "user-library-read user-library-modify"
-LIKED, PLAYLIST, SHOW = "liked", "playlist", "show"  # SAVE_TO in .env; "liked" is also the target id in added.json
+LIKED, PLAYLIST, SHOW = "liked", "playlist", "show"  # SAVE_TO in the settings file; "liked" is also the target id in added.json
 TARGETS = (LIKED, PLAYLIST, SHOW)
 BATCH = 100          # POST /playlists/{id}/items: at most 100 songs per request
 LIBRARY_BATCH = 40   # PUT /me/library and GET /me/library/contains: at most 40 URIs per request
@@ -166,7 +166,18 @@ def pkce_challenge(verifier):
 
 
 def env_file():
-    return Path(os.environ.get("TTS_ENV_FILE") or ROOT / ".env")
+    """The one settings file, for reading and for writing: TTS_ENV_FILE if set (always, even if it doesn't exist);
+    else <user folder>/settings.env if it exists; else <checkout>/.env if this is a checkout and it exists; else
+    <user folder>/settings.env (made on the first write, from settings_template.txt)."""
+    if os.environ.get("TTS_ENV_FILE"):
+        return Path(os.environ["TTS_ENV_FILE"])
+    own = user_state_dir() / "settings.env"
+    if own.is_file():
+        return own
+    checkout = checkout_dir()
+    if checkout and (checkout / ".env").is_file():
+        return checkout / ".env"
+    return own
 
 
 def env_line_re(key):
@@ -200,7 +211,7 @@ def client_id_in_file(path):
 
 
 def read_save_to():
-    """Where the songs go: SAVE_TO in .env (liked, playlist or show). Only a missing line means liked: a line that is
+    """Where the songs go: SAVE_TO in the settings file (liked, playlist or show). Only a missing line means liked: a line that is
     there but empty or unknown stops with a message naming the line, so a typo never sends songs somewhere the user
     didn't choose."""
     entry = env_entry(env_file(), "SAVE_TO")
@@ -223,10 +234,10 @@ def save_to_or_default():
 
 
 def read_client_id():
-    """The environment variable wins over .env, here and in the setup's test login."""
+    """The environment variable wins over the settings file, here and in the setup's test login."""
     value = os.environ.get("SPOTIFY_CLIENT_ID") or client_id_in_file(env_file())
     if not value:
-        raise SpotifyError(t("spotify.client_id_missing", command=COMMAND))
+        raise SpotifyError(t("spotify.client_id_missing", command=COMMAND, path=env_file()))
     return value
 
 
@@ -309,9 +320,13 @@ def _callback_server(port):
 # ---------------------------------------------------------------- where the token lives
 
 def token_path(data):
-    """Token file. For the repository's own data/ it lives in the per-user folder outside the repository, so it can't
-    be committed by accident. Other data folders (tests) keep it in the data folder."""
-    if Path(data).resolve() == (ROOT / "data").resolve():
+    """Token file. For the default data folders (<user folder>/data and <checkout>/data) it lives in the per-user
+    folder itself, outside the data and the repository, so it can't be committed or shared by accident. Other data
+    folders (tests, TTS_DATA_DIR) keep it in the data folder."""
+    defaults = [user_state_dir() / "data"]
+    if checkout_dir():
+        defaults.append(checkout_dir() / "data")
+    if Path(data).resolve() in [d.resolve() for d in defaults]:
         return user_state_dir() / "spotify_token.json"
     return Path(data) / "spotify_token.json"
 

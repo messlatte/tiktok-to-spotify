@@ -12,10 +12,12 @@ class StepsTest(unittest.TestCase):
             export = Path(tmp) / "user_data.json"
             export.write_text("{}", encoding="utf-8")
             steps = pipeline.steps(export)
-        modules = [argv[2] if argv[0] == sys.executable else Path(argv[1]).name for _, argv in steps]
-        self.assertEqual(modules, ["tiktok_to_spotify.export_reader", "tiktok_metadata.mjs",
+        self.assertTrue(all(argv[:2] == [sys.executable, "-m"] for _, argv in steps), "every step is a Python module")
+        modules = [argv[2] for _, argv in steps]
+        self.assertEqual(modules, ["tiktok_to_spotify.export_reader", "tiktok_to_spotify.tiktok_metadata",
                                    "tiktok_to_spotify.spotify_pages", "tiktok_to_spotify.classify",
                                    "tiktok_to_spotify.review_page"])
+        self.assertFalse(any("node" in Path(argv[0]).name.lower() for _, argv in steps), "no Node.js step any more")
         self.assertEqual(steps[0][1][-1], str(export.resolve()))
         self.assertFalse(any("launcher" in " ".join(argv) for _, argv in steps))
 

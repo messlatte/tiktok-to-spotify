@@ -4,7 +4,7 @@
   "error": "Error: {message}",
   "cancelled": "Canceled (Ctrl+C).",
   "skipped_invalid_id": "Skipped: “{title}” has no valid Spotify track ID (22 characters from A–Z, a–z, 0–9).",
-  "client_id_missing": "SPOTIFY_CLIENT_ID is missing. Run `{command} setup`, or put the Client ID of your Spotify app into .env (see .env.example).",
+  "client_id_missing": "SPOTIFY_CLIENT_ID is missing. Run `{command} setup`, or add the Client ID of your Spotify app to {path} as SPOTIFY_CLIENT_ID=...",
   "login_foreign_ignored": {
     "one": " 1 redirect with the wrong state was ignored (possibly not from you).",
     "other": " {count} redirects with the wrong state were ignored (possibly not from you)."

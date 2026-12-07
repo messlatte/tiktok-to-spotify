@@ -4,7 +4,7 @@
   "error": "Fehler: {message}",
   "cancelled": "Abgebrochen (Strg+C).",
   "skipped_invalid_id": "Übersprungen: „{title}“ hat keine gültige Spotify-Track-ID (22 Zeichen aus A–Z, a–z, 0–9).",
-  "client_id_missing": "SPOTIFY_CLIENT_ID fehlt. Führe `{command} setup` aus oder schreib die Client-ID deiner Spotify-App in .env (Vorlage: .env.example).",
+  "client_id_missing": "SPOTIFY_CLIENT_ID fehlt. Führe `{command} setup` aus oder trag die Client-ID deiner Spotify-App in {path} als SPOTIFY_CLIENT_ID=... ein.",
   "login_foreign_ignored": {
     "one": " 1 Rückleitung mit falschem state wurde ignoriert (vielleicht nicht von dir).",
     "other": " {count} Rückleitungen mit falschem state wurden ignoriert (vielleicht nicht von dir)."
