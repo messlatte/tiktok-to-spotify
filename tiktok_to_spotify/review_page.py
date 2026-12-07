@@ -1380,7 +1380,7 @@ const TOKEN=(document.querySelector('meta[name="tts-token"]')||{}).content||'';
 const CATALOGS=JSON.parse(document.getElementById('i18n').textContent);
 const ICONS=JSON.parse(document.getElementById('icons').textContent);
 const LANGS=['en','de'],SCREENS=['start','target','spotify','export','add'],CLIENT_ID=/^[0-9a-fA-F]{32}$/;
-let lang='en',S=null,view='start',timer=null,preview=null,addStarted=false,uploadPct=null,loginUrl=null;
+let lang='en',S=null,view='start',timer=null,preview=null,addStarted=false,addError=null,uploadPct=null,loginUrl=null;
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 function pick(v,c){if(v&&typeof v==='object')return(c===1&&'one' in v)?v.one:(v.other===undefined?'':v.other);return v}
 function tr(key,p){
@@ -1644,9 +1644,12 @@ function renderAdd(){
   if(songs.length)body.appendChild(songList(songs,false));else box(msg,'','web.add_nothing');
   if(p.count){
     const b=el('button','btn btn-add','web.add_button',{count:p.count});b.type='button';
-    b.onclick=async()=>{b.disabled=true;addStarted=true;const r=await api('/api/add',{ids:p.ids,target:p.target});if(!r.ok){addStarted=false;b.disabled=false;answerText(box(msg,'err'),r)}await refresh()};
+    // addError survives the next render (the page redraws this list on every refresh); a changed playlist name
+    // loads the list again, so the next yes is for what is shown
+    b.onclick=async()=>{b.disabled=true;addStarted=true;addError=null;const r=await api('/api/add',{ids:p.ids,target:p.target,playlist:p.playlist||null});if(!r.ok){addStarted=false;addError=r;if((r.json||{}).key==='web.list_changed'){await loadPreview();return}renderAdd();return}await refresh()};
     acts.append(b);
   }
+  if(addError)answerText(box(msg,'err'),addError);
   acts.append(back);
 }
 // ---- screens
@@ -1661,7 +1664,7 @@ function route(){
   const step={target:'1',spotify:'1',export:'2',add:'3'}[view]||'';
   $$('.stp').forEach(a=>a.setAttribute('aria-current',String(a.dataset.step===step)));
   if(S&&view==='target')initTarget();
-  if(S&&view==='add'){addStarted=addStarted&&S.add.state!=='idle';if(!addStarted)loadPreview();else renderAdd()}
+  if(S&&view==='add'){addStarted=addStarted&&S.add.state!=='idle';addError=null;if(!addStarted)loadPreview();else renderAdd()}
   window.scrollTo(0,0);
 }
 function go(href){if(href.charAt(0)!=='#'){location.href=href;return}if(location.hash===href)route();else location.hash=href}

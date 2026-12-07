@@ -56,6 +56,7 @@ MAX_BODY = 10_000          # JSON bodies
 MAX_ADD_BODY = 1_000_000   # POST /api/add carries the ids of the songs (about 26 bytes each)
 UPLOAD_MAX = 100 * 1024 * 1024  # the TikTok export; real ones are a few MB
 UPLOAD_NAME = "tiktok-export"   # <data>/upload/tiktok-export.zip or .json; the sender's file name is never used
+RUN_MARKER = "run-state.json"   # <data>/run-state.json: how the last run from the start page ended, for a restart
 SPOTIFY_SETTINGS = ("api_url", "accounts_url", "redirect_port", "login_timeout_s")
 _write_lock = threading.Lock()
 
@@ -133,6 +134,7 @@ class App:
         self.spotify = {k: v for k, v in (spotify or {}).items() if k in SPOTIFY_SETTINGS}
         self.lock = threading.Lock()
         self.page_lock = threading.Lock()
+        self.upload_lock = threading.Lock()  # one upload is written at a time
         self.login = {"state": "idle", "error": None, "hint_403": False}
         self.login_url = None  # only /api/connect returns it, never /api/state
         self.run = {"state": None, "step": None, "code": None, "message": None}
@@ -200,7 +202,18 @@ class App:
         run["upload"] = bool(self.uploads())
         run["log"] = str(self.data / "run-log.txt")
         if run["state"] is None:  # nothing ran since the server started: what the files say
-            if (self.data / "classification.json").is_file():
+            classification, marker_path = self.data / "classification.json", self.data / RUN_MARKER
+            marker = _safe(lambda: read_json(marker_path))
+            ended = marker.get("state") if isinstance(marker, dict) else None
+            newer_result = classification.is_file() and _safe(
+                lambda: classification.stat().st_mtime > marker_path.stat().st_mtime, False)
+            if ended in ("running", "stopped", "failed") and not newer_result:
+                # a run that stopped, failed or was cut off when the server ended: it can be continued; an older
+                # classification.json belongs to an earlier export. A run finished later (also in the terminal)
+                # writes a newer classification.json.
+                run.update(state="failed" if ended == "failed" else "stopped", code=marker.get("code"),
+                           step=marker.get("step"), message=marker.get("message"))
+            elif classification.is_file():
                 run["state"] = "done"
             elif run["favorites"] is not None:
                 run["state"] = "incomplete"
@@ -306,10 +319,17 @@ class App:
         threading.Thread(target=self._run, args=(Path(export), accept_missing), name="run", daemon=True).start()
         return True
 
+    def _mark_run(self):
+        """Keeps how the run stands in <data>/run-state.json, so a restarted server still offers to continue it."""
+        _safe(lambda: write_json_atomic(self.data / RUN_MARKER, {k: self.run.get(k) for k in
+                                                                 ("state", "step", "code", "message")}))
+
     def _run(self, export, accept_missing):
         def finish(state, **extra):
             self.run = {**self.run, "state": state, **extra}
+            self._mark_run()
 
+        self._mark_run()
         try:
             lines = []
             if not cli.check_prerequisites(with_browser=True, out=lines.append):
@@ -320,6 +340,7 @@ class App:
             flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             for number, (_, command) in enumerate(pipeline.steps(export, accept_missing=accept_missing)):
                 self.run = {**self.run, "step": number}
+                self._mark_run()
                 with open(log, "ab") as out:  # the steps' output, for the curious; progress never comes from it
                     code = subprocess.run(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out,
                                           stderr=subprocess.STDOUT, creationflags=flags).returncode
@@ -376,6 +397,11 @@ class App:
         if not isinstance(ids, list) or not ids or not all(isinstance(s, str) and SPOTIFY_ID_RE.fullmatch(s)
                                                            for s in ids):
             return error("web.bad_ids")
+        if target == spotify_add.PLAYLIST:
+            # the yes is for the playlist the list named: if the name changed since (second tab, setup), ask again
+            shown = body.get("playlist")
+            if not isinstance(shown, str) or shown != _safe(lambda: self.client(target).playlist_name):
+                return error("web.list_changed", 409)
         with self.lock:
             if self.add.get("state") == "running":
                 return error("web.busy", 409)
@@ -425,33 +451,48 @@ class App:
             return error("web.upload_empty")
         name = urllib.parse.unquote(handler.headers.get("X-TTS-Filename") or "")
         head = handler.rfile.read(min(length, 65536))
+        left = length - len(head)
+
+        def refuse(answer):
+            # read the rest (at most UPLOAD_MAX) before answering: a browser that is still sending would otherwise see
+            # a broken connection instead of the reason
+            nonlocal left
+            while left > 0:
+                chunk = handler.rfile.read(min(left, 1 << 20))
+                if not chunk:
+                    break
+                left -= len(chunk)
+            return answer
+
         kind = upload_kind(name, head)
         if kind is None:
-            return error("web.upload_type", how=t("cli.export_how"))
-        if self.run["state"] == "running":
-            return error("web.busy", 409)
-        folder = self.data / "upload"
-        folder.mkdir(parents=True, exist_ok=True)
-        fd, tmp = tempfile.mkstemp(dir=folder, prefix=UPLOAD_NAME + ".", suffix=".part")
+            return refuse(error("web.upload_type", how=t("cli.export_how")))
+        if self.run["state"] == "running" or not self.upload_lock.acquire(blocking=False):
+            return refuse(error("web.busy", 409))
         try:
-            with os.fdopen(fd, "wb") as f:
-                f.write(head)
-                left = length - len(head)
-                while left > 0:
-                    chunk = handler.rfile.read(min(left, 1 << 20))
-                    if not chunk:
-                        raise OSError("upload ended early")
-                    f.write(chunk)
-                    left -= len(chunk)
-            target = folder / (UPLOAD_NAME + kind)
-            os.replace(tmp, target)
-        except BaseException:
-            if os.path.exists(tmp):
-                os.unlink(tmp)  # our own half-written temp file
-            raise
-        if not self.start_run(target):
-            return error("web.busy", 409)
-        return 200, {"ok": True, "size": length}
+            folder = self.data / "upload"
+            folder.mkdir(parents=True, exist_ok=True)
+            fd, tmp = tempfile.mkstemp(dir=folder, prefix=UPLOAD_NAME + ".", suffix=".part")
+            try:
+                with os.fdopen(fd, "wb") as f:
+                    f.write(head)
+                    while left > 0:
+                        chunk = handler.rfile.read(min(left, 1 << 20))
+                        if not chunk:
+                            raise OSError("upload ended early")
+                        f.write(chunk)
+                        left -= len(chunk)
+                target = folder / (UPLOAD_NAME + kind)
+                os.replace(tmp, target)
+            except BaseException:
+                if os.path.exists(tmp):
+                    os.unlink(tmp)  # our own half-written temp file
+                raise
+            if not self.start_run(target):
+                return error("web.busy", 409)
+            return 200, {"ok": True, "size": length}
+        finally:
+            self.upload_lock.release()
 
 
 def build_handler(data: Path, port: int, token=None, spotify=None):

@@ -9,9 +9,9 @@
   "chip_no_song": "No song info",
   "chip_unavailable": "Unavailable",
   "exact_added_title": "In your playlist",
-  "exact_added_text": "Official sound, same title including version, at least one artist the same. All of them are in your playlist. If one is wrong, remove it there; the tool will not add it again.",
+  "exact_added_text": "These are official sounds with the same title and version and at least one artist in common. All of them are in your playlist. If one is wrong, remove it there; the tool will not add it again.",
   "exact_auto_title": "Will be added automatically",
-  "exact_auto_text": "Official sound, same title including version, at least one artist the same. Use “Leave out” to take a song out.",
+  "exact_auto_text": "These are official sounds with the same title and version and at least one artist in common. Use “Leave out” to take a song out.",
   "exact_in_playlist": "In the playlist",
   "show_all": "Show all {count}",
   "none": "None.",
@@ -97,7 +97,7 @@
   "progress": "{n} of {total} decided",
   "done_intro": "Now run",
   "exact_added_title_liked": "In your Liked Songs",
-  "exact_added_text_liked": "Official sound, same title including version, at least one artist the same. All of them are in your Liked Songs. If one is wrong, remove it there; the tool will not add it again.",
+  "exact_added_text_liked": "These are official sounds with the same title and version and at least one artist in common. All of them are in your Liked Songs. If one is wrong, remove it there; the tool will not add it again.",
   "exact_in_playlist_liked": "In your Liked Songs",
   "group_in_playlist_title_liked": "Spotify song already in your Liked Songs",
   "group_in_playlist_text_liked": "The suggestion is already in your Liked Songs; there is nothing to do here.",
@@ -110,5 +110,5 @@
   "footer_after_show": "in the terminal for a list with links. If you aren't logged in to Spotify in this browser, the button opens the song on Spotify, where you save it.",
   "btn_add_show": "Add to list",
   "btn_paste_show": "Put this song on the list",
-  "btn_add_after_all_show": "Back on the list"
+  "btn_add_after_all_show": "Put it back on the list"
 }

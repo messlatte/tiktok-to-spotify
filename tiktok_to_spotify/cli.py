@@ -156,7 +156,7 @@ def cmd_run(args):
 
 
 def cmd_review(args):
-    if not (data_dir() / "review.html").exists():
+    if not args.stop and not (data_dir() / "review.html").exists():  # --stop also ends a server without a page
         print(t("cli.no_page_yet", command=COMMAND), file=sys.stderr)
         return 1
     if not args.stop and (data_dir() / "classification.json").exists():

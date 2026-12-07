@@ -6,7 +6,7 @@ Du hast auf TikTok Hunderte Sounds gespeichert und willst die Songs dahinter auf
 meisten Tools suchen dafür den Titel auf Spotify und nehmen den ersten Treffer. So landet oft die langsame Version in
 der Playlist, obwohl du die schnelle gespeichert hast, oder ein Remix des Originals.
 
-Dieses Tool fügt einen Song nur dann selbst hinzu, wenn alles auf dieselbe Aufnahme hindeutet: Es ist ein offizieller
+Dieses Tool wählt einen Song nur dann von selbst aus, wenn alles auf dieselbe Aufnahme hindeutet: Es ist ein offizieller
 TikTok-Sound (ein Song aus TikToks Musikbibliothek), den TikTok mit einem Spotify-Song verknüpft, die Titel stimmen
 samt Version überein, und mindestens ein Künstler ist derselbe. Bei allen anderen Sounds hörst du den
 TikTok-Ausschnitt neben dem Spotify-Vorschlag und entscheidest selbst. In deine Lieblingssongs oder eine Playlist kommt
@@ -29,7 +29,7 @@ auch dieser Teil gegen eine Regel.
 
 Das Tool meldet sich nicht bei TikTok an, benutzt keine Cookies von dir, verbirgt nicht, dass es ein Browser ohne
 Fenster ist, und löst keine Captchas. Zeigt TikTok ein Captcha, hält der Lauf an. Setz ihn ein paar Stunden später
-fort, dann macht er dort weiter. Bitte bau keine Stealth-Plugins oder Captcha-Löser ein.
+fort, dann macht er dort weiter.
 
 Das Projekt gehört weder zu TikTok noch zu Spotify.
 
@@ -59,8 +59,9 @@ gib ein:
 pip install tiktok-to-spotify
 ```
 
-Sagt dein System, `pip` sei unbekannt, nimm `python -m pip install tiktok-to-spotify` (unter Windows
-`py -m pip install tiktok-to-spotify`).
+Sagt dein System, `pip` sei unbekannt, nimm unter Windows `py -m pip install tiktok-to-spotify` und am Mac
+`python3 -m pip install tiktok-to-spotify`. Unter Linux und am Mac mit Python aus Homebrew bricht pip vielleicht mit
+„externally-managed-environment“ ab; nimm dort `pipx install tiktok-to-spotify`.
 
 Dann startest du das Tool:
 
@@ -68,9 +69,13 @@ Dann startest du das Tool:
 tiktok-to-spotify
 ```
 
+Kennt dein Terminal den Befehl noch nicht, nimm `py -m tiktok_to_spotify` (Windows) oder
+`python3 -m tiktok_to_spotify` (Mac und Linux).
+
 Dein Browser öffnet die Startseite. Ab hier brauchst du das Terminal nur, um das Tool wieder zu starten. Du kannst es
-schließen: Die Seite läuft weiter, weil das Tool im Hintergrund einen kleinen Server auf deinem Rechner betreibt.
-`tiktok-to-spotify review --stop` beendet ihn.
+schließen: Die Seite läuft weiter, weil das Tool im Hintergrund einen kleinen Server auf deinem Rechner betreibt. Er
+läuft, bis du dich abmeldest oder den Rechner neu startest, und startet nicht von selbst wieder. Früher beenden kannst
+du ihn mit `tiktok-to-spotify review --stop`.
 
 Später aktualisierst du mit `pip install --upgrade tiktok-to-spotify` und entfernst das Tool mit
 `pip uninstall tiktok-to-spotify`.
@@ -79,11 +84,13 @@ Später aktualisierst du mit `pip install --upgrade tiktok-to-spotify` und entfe
 
 Hast du das Projekt als ZIP-Datei von GitHub geladen und entpackt, kannst du statt `tiktok-to-spotify` auch
 `Start.cmd` (Windows) oder `Start.command` (Mac) doppelklicken. Beides sind kurze Textdateien, die du in einem Editor
-öffnen und lesen kannst. Python brauchst du trotzdem, und einmal Playwright für Python: Gib dafür im Terminal
-`pip install playwright` ein (die Seite sagt dir, wenn es fehlt).
+öffnen und lesen kannst. Python brauchst du trotzdem, und einmal Playwright, einen Baustein, mit dem das Tool die
+TikTok-Seiten im Browser öffnet: Gib dafür im Terminal `pip install playwright` ein (am Mac
+`python3 -m pip install playwright`). Die Seite sagt dir, wenn es fehlt.
 
-Weil das Skripte aus dem Internet sind, kann dein System beim ersten Mal bremsen. Unter Windows fragt vielleicht eine
-Sicherheitswarnung, ob du die Datei ausführen willst. Am Mac öffnest du nach dem ersten Versuch Systemeinstellungen →
+Weil das Skripte aus dem Internet sind, fragt dein System beim ersten Mal nach. Unter Windows fragt vielleicht ein
+Fenster „Datei öffnen - Sicherheitswarnung“, ob du die Datei ausführen willst, weil sie aus dem Internet kommt und
+nicht signiert ist. Klick auf „Ausführen“. Am Mac öffnest du nach dem ersten Versuch Systemeinstellungen →
 Datenschutz & Sicherheit und klickst auf „Dennoch öffnen“. Lässt Windows die Datei gar nicht laufen (das macht die
 intelligente App-Steuerung), nimm das Terminal.
 
@@ -94,8 +101,8 @@ Die Startseite führt dich durch drei Schritte und zeigt den nächsten immer als
 ### 1. Wohin die Songs kommen
 
 - In deine Lieblingssongs (Standard).
-- In eine Playlist. Gib einen neuen Namen ein, dann legt das Tool sie an, oder den Namen einer deiner Playlists,
-  dann kommen die Songs dort hinein.
+- In eine Playlist. Gib einen Namen ein. Heißt eine deiner Playlists schon so, kommen die Songs dort hinein, sonst
+  legt das Tool eine neue an.
 - Nur anzeigen. Das Tool schreibt nichts in Spotify, und du brauchst keine Entwickler-App. Am Ende bekommst du die
   Liste mit einem Link zu jedem Song. Klick auf der Auswahlseite auf „Spotify-Vorschau abspielen“ und dann auf
   „Save on Spotify“ (⊕) im Spotify-Player. Bist du in diesem Browser nicht bei Spotify angemeldet, öffnet der Knopf
@@ -142,11 +149,15 @@ sie trotzdem in deinem Profil, sagt dir das Tool Bescheid.
 
 ## Ist das sicher?
 
+- Das Tool selbst ist Python-Code, den jeder lesen kann, und `Start.cmd` und `Start.command` sind je vier Zeilen
+  Text. pip installiert außerdem Playwright, Microsofts offenen Baustein zum Steuern von Browsern, mit dem das Tool
+  die TikTok-Seiten öffnet.
 - Das Tool läuft nur auf deinem Rechner. Die Seite liegt unter `http://127.0.0.1:8765`, einer Adresse, die nur dein
-  eigener Rechner erreicht. Bei jedem Start entsteht ein neuer Geheimwert, den die Seite bei jeder Änderung mitschicken
-  muss. Eine andere Website, die du offen hast, kann deshalb nichts ändern.
-- Dein Spotify-Passwort sieht es nie. Du meldest dich auf Spotifys eigener Seite an (über PKCE, deshalb gibt es kein
-  Client Secret), und Spotify gibt dem Tool nur Zugriff auf deine Lieblingssongs oder deine Playlists.
+  eigener Rechner erreicht. Bei jedem Start des Servers entsteht ein neuer Geheimwert, den die Seite bei jeder
+  Änderung mitschicken muss. Eine andere Website, die du offen hast, kann deshalb nichts ändern.
+- Dein Spotify-Passwort sieht es nie. Du meldest dich auf Spotifys eigener Seite an (das Tool braucht dafür kein
+  Passwort und keinen geheimen Schlüssel), und Spotify gibt dem Tool nur Zugriff auf deine Lieblingssongs oder deine
+  Playlists.
 - Es spricht nur mit TikTok und Spotify (siehe unten), und der Code ist offen. Du kannst also nachlesen, was es tut.
 
 ## Im Terminal
@@ -212,6 +223,11 @@ npm test
 `python -m pytest` startet die Tests des Tools. `npm ci` und `npm test` (Node.js 18 oder neuer) starten die
 Browser-Tests der Auswahlseite; das Tool selbst braucht kein Node.js. Die Tests laufen gegen nachgebaute Server von
 TikTok und Spotify auf deinem Rechner und rufen die echten Dienste nie auf.
+
+## Mitmachen
+
+Pull Requests sind willkommen. Stealth-Plugins, Captcha-Löser und alles andere, was das Tool vor TikTok oder Spotify
+versteckt, nehme ich nicht an.
 
 ## Lizenz
 

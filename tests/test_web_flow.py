@@ -312,6 +312,46 @@ class UploadTest(Base):
         self.assertEqual(self.upload(b"", "export.zip")[0], 400)
         self.assertEqual(self.files(), [])
 
+    def answer_before_the_whole_body(self, first, rest, name):
+        """Sends the headers and `first`, waits a second for an early answer, then sends `rest`. Returns (early bytes,
+        the status line read after the whole body)."""
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        self.addCleanup(s.close)
+        s.sendall((f"POST /api/upload HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nOrigin: {self.url}\r\n"
+                   f"X-TTS-Token: {self.token}\r\nX-TTS-Filename: {name}\r\n"
+                   f"Content-Type: application/octet-stream\r\nContent-Length: {len(first) + len(rest)}\r\n\r\n"
+                   ).encode("ascii") + first)
+        s.settimeout(1)
+        try:
+            early = s.recv(64)
+        except socket.timeout:
+            early = b""
+        s.settimeout(10)
+        s.sendall(rest)
+        answer = early + s.recv(64)
+        return early, answer.split(b"\r\n", 1)[0]
+
+    def test_a_refused_large_upload_is_read_to_the_end_before_the_answer(self):
+        # otherwise the browser, still sending, sees a broken connection and the page says "server not reachable"
+        # instead of the reason (seen in Chrome with 2 MB and 20 MB)
+        rest = b"x" * (2 * 1024 * 1024)
+        early, status = self.answer_before_the_whole_body(b"x" * 100_000, rest, "export.txt")
+        self.assertEqual(early, b"", "answered before the body was read")
+        self.assertIn(b" 400 ", status + b" ")
+        self.server.RequestHandlerClass.app.run = {"state": "running", "step": 0, "code": None, "message": None}
+        early, status = self.answer_before_the_whole_body(b"PK\x03\x04" + b"x" * 100_000, rest, "export.zip")
+        self.assertEqual(early, b"", "answered before the body was read")
+        self.assertIn(b" 409 ", status + b" ")
+        self.assertEqual(self.files(), [])
+
+    def test_two_uploads_at_once_do_not_both_write(self):
+        app = self.server.RequestHandlerClass.app
+        with app.upload_lock:  # another upload is being written right now
+            status, answer = self.upload(export_zip(), "export.zip")
+        self.assertEqual((status, answer["key"]), (409, "web.busy"))
+        self.assertEqual(self.files(), [])
+        self.assertEqual(self.runs, [])
+
 
 class RunTest(Base):
     def fake_steps(self, codes, seen):
@@ -375,6 +415,26 @@ class RunTest(Base):
         self.assertIn("Playwright for Python is missing.", run["message"])
         self.assertEqual(seen, [])
 
+    def test_after_a_restart_a_stopped_run_is_still_stopped_not_done(self):
+        seen = []
+        self.write("classification.json", [])  # from an earlier export
+        (self.data / "upload").mkdir()
+        (self.data / "upload" / "tiktok-export.zip").write_bytes(export_zip())
+        with mock.patch.object(srv.cli, "check_prerequisites", return_value=True), \
+                mock.patch.object(srv.pipeline, "steps", self.fake_steps([0, 2, 0], seen)):
+            self.assertEqual(self.post("/api/run", {})[0], 200)
+            self.assertEqual(self.wait(lambda s: s["run"]["state"] != "running")["run"]["state"], "stopped")
+        restarted = srv.App(self.data).run_state()  # a new server process reads only the files
+        self.assertEqual((restarted["state"], restarted["code"], restarted["step"]), ("stopped", 2, 1))
+        # a run that finishes later (also one from the terminal) writes a newer classification.json: done
+        later = (self.data / srv.RUN_MARKER).stat().st_mtime + 10
+        os.utime(self.data / "classification.json", (later, later))
+        self.assertEqual(srv.App(self.data).run_state()["state"], "done")
+
+    def test_a_run_cut_off_by_the_end_of_the_server_can_be_continued(self):
+        self.write(srv.RUN_MARKER, {"state": "running", "step": 1, "code": None})
+        self.assertEqual(srv.App(self.data).run_state()["state"], "stopped")
+
     def test_run_without_an_upload_is_refused(self):
         status, answer = self.post("/api/run", {})
         self.assertEqual(status, 400)
@@ -437,6 +497,28 @@ class SpotifyFlowTest(Base):
         status, raw = self.call("GET", "/api/state")
         self.assertNotIn("SECRET", raw.decode("utf-8"))
 
+    def test_add_refuses_when_the_playlist_changed_after_the_list(self):
+        self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": "Mix A"})[0], 200)
+        self.connect()
+        self.write("classification.json", [
+            {"music_id": "1", "category": "exact", "tiktok": {"title": "One"}, "candidate": {"spotify_id": sid(1)}}])
+        status, preview = self.post("/api/add/preview", {})
+        self.assertEqual((status, preview.get("playlist")), (200, "Mix A"), preview)
+        self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": "Mix B"})[0], 200)
+        before = len(self.fake.calls())
+        for shown in ("Mix A", None):  # the name the list showed, or none at all
+            body = {"ids": preview["ids"], "target": "playlist"}
+            if shown:
+                body["playlist"] = shown
+            status, answer = self.post("/api/add", body)
+            self.assertEqual((status, answer.get("key")), (409, "web.list_changed"), answer)
+        self.assertEqual(len(self.fake.calls()), before, "nothing was sent to Spotify")
+        status, preview = self.post("/api/add/preview", {})
+        self.assertEqual(preview["playlist"], "Mix B")
+        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist", "playlist": "Mix B"})
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(self.wait(lambda s: s["add"]["state"] != "running")["add"]["playlist"], "Mix B")
+
     def test_add_refuses_bad_ids_and_show(self):
         for body in ({"ids": ["short"], "target": "liked"}, {"ids": [sid(1)], "target": "show"},
                      {"ids": sid(1), "target": "liked"}, {"target": "liked"}):
@@ -478,6 +560,14 @@ class CommandTest(unittest.TestCase):
             self.assertEqual(cli.main([]), 0)
         start.assert_called_once_with(launcher.PORT)
         opened.assert_called_once_with(f"http://127.0.0.1:{launcher.PORT}/")
+
+    def test_review_stop_works_before_any_run(self):
+        # the server also runs when there is no review page yet (the start page needs it)
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.dict(os.environ, {"TTS_DATA_DIR": tmp}), \
+                mock.patch.object(cli.subprocess, "run", return_value=mock.Mock(returncode=0)) as run, \
+                contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.main(["review", "--stop"]), 0)
+        self.assertIn("--stop", run.call_args[0][0])
 
     def test_review_opens_the_review_page_itself(self):
         with mock.patch.object(launcher, "start", return_value=("already_running", None)), \

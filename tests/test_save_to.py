@@ -452,7 +452,7 @@ class CliTargetTest(CliBase):
         for save_to, expected, added in (
                 ("liked", "Songs go to: your Liked Songs", "Added to your Liked Songs so far: 1."),
                 ("playlist", "Songs go to: the playlist “TikTok favorites”", "Added to “TikTok favorites” so far: 1."),
-                ("show", "Songs aren't saved anywhere. The tool lists them with links", None)):
+                ("show", "The tool saves nothing to Spotify. It lists the songs with links", None)):
             with self.subTest(save_to=save_to):
                 self.env_file.write_text(f"SAVE_TO={save_to}\n", encoding="utf-8")
                 out = []
