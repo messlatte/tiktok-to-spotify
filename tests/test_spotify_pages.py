@@ -103,5 +103,46 @@ class MainTest(unittest.TestCase):
         self.assertIn("Warnung: 2 Spotify-Seiten nicht ladbar", out)
 
 
+class PageAddressTest(unittest.TestCase):
+    """TTS_SPOTIFY_PAGE_URL may only point at a fake page on this computer."""
+
+    def template(self, value):
+        with mock.patch.dict(os.environ, {"TTS_SPOTIFY_PAGE_URL": value}):
+            return spo.page_url_template()
+
+    def test_default_is_spotify(self):
+        with mock.patch.dict(os.environ, {}):
+            os.environ.pop("TTS_SPOTIFY_PAGE_URL", None)
+            self.assertEqual(spo.page_url_template(), "https://open.spotify.com/track/{id}")
+
+    def test_a_local_fake_page_is_used(self):
+        self.assertEqual(self.template("http://127.0.0.1:19005/track/{id}"), "http://127.0.0.1:19005/track/{id}")
+
+    def test_anything_else_is_ignored(self):
+        for value in ("https://example.com/track/{id}", "http://localhost:19005/track/{id}",
+                      "http://127.0.0.1.example.com/track/{id}", "http://127.0.0.1@example.com/track/{id}",
+                      "https://127.0.0.1:19005/track/{id}", "http://127.0.0.1:19005/track/", "ftp://127.0.0.1/{id}"):
+            with self.subTest(value=value):
+                self.assertEqual(self.template(value), spo.PAGE_URL)
+
+    def test_fetch_uses_the_address(self):
+        seen = []
+
+        class Answer(io.BytesIO):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+
+        def fake_open(req, timeout):
+            seen.append(req.full_url)
+            return Answer(b"<html></html>")
+        with mock.patch.dict(os.environ, {"TTS_SPOTIFY_PAGE_URL": "http://127.0.0.1:19005/t/{id}"}), \
+                mock.patch.object(spo.urllib.request, "urlopen", fake_open):
+            spo.fetch_page(SID)
+        self.assertEqual(seen, [f"http://127.0.0.1:19005/t/{SID}"])
+
+
 if __name__ == "__main__":
     unittest.main()

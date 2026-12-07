@@ -24,13 +24,13 @@ import subprocess
 import sys
 from pathlib import Path
 
-from . import i18n
+from . import i18n, pipeline
 from .i18n import t
 from .paths import ROOT, data_dir, read_json, user_state_dir
 
 COMMAND = i18n.COMMAND
 COMMANDS = ("run", "review", "add", "setup", "login", "status", "check")
-NODE_SCRIPT = ROOT / "node" / "tiktok_metadata.mjs"
+NODE_SCRIPT = pipeline.NODE_SCRIPT
 MIN_NODE = 18
 
 
@@ -141,14 +141,7 @@ def cmd_run(args):
         check_prerequisites()
         return 1
     py, env = sys.executable, _env()
-    node_args = [a for a, on in (("--refetch", args.refetch), ("--accept-missing", args.accept_missing)) if on]
-    steps = [
-        (t("cli.step_export"), [py, "-m", "tiktok_to_spotify.export_reader", str(export.resolve())]),
-        (t("cli.step_tiktok"), ["node", str(NODE_SCRIPT), *node_args]),
-        (t("cli.step_spotify"), [py, "-m", "tiktok_to_spotify.spotify_pages"]),
-        (t("cli.step_classify"), [py, "-m", "tiktok_to_spotify.classify"]),
-        (t("cli.step_page"), [py, "-m", "tiktok_to_spotify.review_page"]),
-    ]
+    steps = pipeline.steps(export, refetch=args.refetch, accept_missing=args.accept_missing)
     for number, (name, command) in enumerate(steps, 1):
         code = _step(number, len(steps) + 1, name, command, env)
         if code:

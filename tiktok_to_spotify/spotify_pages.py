@@ -9,10 +9,12 @@ run tries again); classify.py never treats missing data as "exact".
 Usage: [--refetch]   (main(argv) takes the full argv)
 """
 import html
+import os
 import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from . import i18n
@@ -66,9 +68,22 @@ def parse_track_page(page, spotify_id):
     }
 
 
+PAGE_URL = "https://open.spotify.com/track/{id}"
+
+
+def page_url_template():
+    """The track page address. Tests may point TTS_SPOTIFY_PAGE_URL at a fake page on this computer (http://127.0.0.1
+    only; anything else is ignored). No login or token ever goes to this address."""
+    override = os.environ.get("TTS_SPOTIFY_PAGE_URL") or ""
+    parts = urllib.parse.urlsplit(override)
+    if override and parts.scheme == "http" and parts.hostname == "127.0.0.1" and "{id}" in override:
+        return override
+    return PAGE_URL
+
+
 def fetch_page(spotify_id):
     req = urllib.request.Request(
-        f"https://open.spotify.com/track/{spotify_id}",
+        page_url_template().replace("{id}", spotify_id),
         headers={"Accept-Language": "en", "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) tiktok-to-spotify"},
     )
     with urllib.request.urlopen(req, timeout=30) as r:
