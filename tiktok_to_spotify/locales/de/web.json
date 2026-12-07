@@ -119,5 +119,7 @@
   "bad_target": "Wähl eine der drei Möglichkeiten.",
   "playlist_name_missing": "Gib einen Namen für die Playlist ein.",
   "bad_ids": "Die Liste der Songs gilt nicht mehr. Öffne diesen Schritt noch mal.",
-  "review_back": "Startseite"
+  "review_back": "Startseite",
+  "review_add": "Songs hinzufügen",
+  "review_add_show": "Liste ansehen"
 }

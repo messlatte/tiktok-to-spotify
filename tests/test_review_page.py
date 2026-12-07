@@ -88,11 +88,16 @@ class PageTest(unittest.TestCase):
         params = re.search(r'class="reason" data-i18n="reason\.official_title_differs" data-i18n-params="([^"]*)"', h)
         self.assertEqual(json.loads(html.unescape(params.group(1)))["tiktok_title"], evil)
 
-    def test_footer_names_the_command(self):
+    def test_footer_leads_to_the_start_page_and_names_the_command(self):
         h = page.build_page([])
+        footer = h[h.index('<footer class="end">'):h.index("</footer>")]
+        self.assertRegex(footer, r"When you&#x27;re done, continue on the start page\.</span> <span[^>]*>You&#x27;ll see the "
+                                 r"list there first, and the tool only adds the songs when you click the button under the "
+                                 r"list\.</span>")
+        # grey: the blue button under a card is that card's Add
+        self.assertRegex(footer, r'<a class="btn btn-skip go-add" href="/#add"><span[^>]*>Add your songs</span></a>')
         code = html.escape(i18n.COMMAND)
-        self.assertRegex(h, r"When you&#x27;re done, run</span> <code>" + re.escape(code) + r" add</code> "
-                            r"<span[^>]*>in the terminal\. It shows the list first and asks before it adds anything\.</span>")
+        self.assertRegex(footer, r"Or in the terminal:</span> <code>" + re.escape(code) + r" add</code>")
         self.assertNotIn("--apply", h)
         self.assertNotIn("not built yet", h)
 
@@ -225,7 +230,9 @@ class OneAtATimeStructureTest(unittest.TestCase):
         self.assertNotIn("<article", exact)
         done = h[h.index('data-view="done"'):h.index('data-view="nosong"')]
         self.assertIn("That was the last sound with a suggestion.", done)
-        self.assertIn(f"Now run</span> <code>{html.escape(i18n.COMMAND)} add</code>", done)
+        self.assertIn("Now add the songs on the start page.</span>", done)
+        self.assertIn('<a class="btn btn-add go-add" href="/#add"><span data-i18n="web.review_add">Add your songs</span></a>', done)
+        self.assertIn(f"Or in the terminal:</span> <code>{html.escape(i18n.COMMAND)} add</code>", done)
         nosong = h[h.index('data-view="nosong"'):h.index('data-view="unavailable"')]
         self.assertIn('<div class="list nosong"><article class="card" data-id="3" data-candidate="">', nosong)
         self.assertIn('data-action="skip"', nosong)

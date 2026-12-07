@@ -48,7 +48,7 @@ TARGET_TEXTS = {
     "liked": ("page.exact_added_title", "page.exact_added_text", "page.exact_in_playlist",
               "page.group_in_playlist_title", "page.group_in_playlist_text", "page.footer_after"),
     "show": ("page.exact_auto_title", "page.status_will_add", "page.status_will_add_pasted", "page.footer_intro",
-             "page.done_intro", "page.footer_after",
+             "page.done_intro", "page.footer_after", "web.review_add",
              # our own buttons only put a song on the list; they must not read like Spotify's "Save on Spotify"
              "page.btn_add", "page.btn_paste", "page.btn_add_after_all"),
 }
@@ -290,6 +290,7 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .empty-state .big{font-size:17px;color:var(--text);font-weight:600}
 #done-nosong a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
 .end{margin-top:auto;padding-top:32px;text-align:center;font-size:13px;color:var(--text2)}
+.go-add{margin-top:4px}
 .back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--accent-text)}
 .back svg{width:16px;height:16px}
 .top-row>a.icon-btn{color:var(--text2)}
@@ -1112,12 +1113,17 @@ def _build_page(classification, added, lang):
     views.append(f'<section class="view queue" data-view="queue">{view_title("page.decide_title", lang)}'
                  f'{"".join(cards) if cards else p_muted("page.none", lang)}</section>')
 
-    next_step = (f'<span{i("page.footer_intro")}>{x("page.footer_intro", lang)}</span> <code>{e(COMMAND)} add</code> '
-                 f'<span{i("page.footer_after")}>{x("page.footer_after", lang)}</span>')
-    now_step = (f'<span{i("page.done_intro")}>{x("page.done_intro", lang)}</span> <code>{e(COMMAND)} add</code> '
-                f'<span{i("page.footer_after")}>{x("page.footer_after", lang)}</span>')
+    # the page is only ever served by review_server, so the next step is the start page's add screen; the terminal
+    # command stays as the other way
+    after = f'<span{i("page.footer_after")}>{x("page.footer_after", lang)}</span>'
+    def go_on(cls):  # grey under the cards (blue there is the card's own Add), blue once everything is decided
+        return (f'<p><a class="btn {cls} go-add" href="/#add"><span{i("web.review_add")}>{x("web.review_add", lang)}</span></a></p>'
+                f'<p><span{i("page.footer_terminal")}>{x("page.footer_terminal", lang)}</span> <code>{e(COMMAND)} add</code></p>')
+
+    next_step = f'<p><span{i("page.footer_intro")}>{x("page.footer_intro", lang)}</span> {after}</p>{go_on("btn-skip")}'
+    now_step = f'<p><span{i("page.done_intro")}>{x("page.done_intro", lang)}</span> {after}</p>{go_on("btn-add")}'
     done_body = (f'<div class="empty-state">{icon("checkC")}<p class="big"{i("page.done_title")}>{x("page.done_title", lang)}</p>'
-                 f'<p>{now_step}</p><p id="done-nosong" hidden><a href="#nosong"></a></p></div>'
+                 f'{now_step}<p id="done-nosong" hidden><a href="#nosong"></a></p></div>'
                  if by["check"] else p_muted("page.none", lang))
     views.append(f'<section class="view" data-view="done" data-eyebrow="page.decide_title" '
                  f'data-title-key="{"page.done_heading" if by["check"] else "page.decide_title"}" '

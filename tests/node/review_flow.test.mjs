@@ -222,6 +222,8 @@ test("after the last decision the done state names the next step; finished group
     assert.equal(await text(page, '[data-view="done"] .big'), t("page.done_title", {}, "en"));
     assert.match(await text(page, '[data-view="done"] code'), / add$/);
     assert.equal(await text(page, '[data-view="done"] [data-i18n="page.done_intro"]'), t("page.done_intro", {}, "en"));
+    assert.equal(await text(page, 'section[data-view="done"] a.go-add'), t("web.review_add", {}, "en"));
+    assert.equal(await page.getAttribute('section[data-view="done"] a.go-add', "href"), "/#add");
     assert.equal(await text(page, "#done-nosong a"), t("page.done_nosong", { count: 1 }, "en"));
     assert.equal(await page.isVisible('[data-group-link=other_version] .tick'), true);
     assert.equal(await text(page, "#decided"), "4");

@@ -119,5 +119,7 @@
   "bad_target": "Choose one of the three.",
   "playlist_name_missing": "Type a name for the playlist.",
   "bad_ids": "The list of songs is no longer valid. Open this step again.",
-  "review_back": "Start page"
+  "review_back": "Start page",
+  "review_add": "Add your songs",
+  "review_add_show": "See your list"
 }

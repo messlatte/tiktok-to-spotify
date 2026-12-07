@@ -483,7 +483,7 @@ class CliTargetTest(CliBase):
             self.assertEqual(cli.cmd_review(SimpleNamespace(port=None, stop=False, no_browser=True)), 0)
         launcher.assert_called_once()
         page_now = (self.data / "review.html").read_text(encoding="utf-8")
-        self.assertIn("asks before it saves anything to your Liked Songs", page_now)
+        self.assertIn("only saves the songs to your Liked Songs when you click", page_now)
         self.env_file.write_text("SAVE_TO=show\n", encoding="utf-8")
         with mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
                 contextlib.redirect_stdout(io.StringIO()):
@@ -581,8 +581,8 @@ class PageTargetTest(unittest.TestCase):
 
     def test_liked_texts_in_english_and_german(self):
         for lang, group, footer in (
-                ("en", "Spotify song already in your Liked Songs", "asks before it saves anything to your Liked Songs"),
-                ("de", "Spotify-Song schon in deinen Lieblingssongs", "bevor es etwas in deinen Lieblingssongs speichert")):
+                ("en", "Spotify song already in your Liked Songs", "only saves the songs to your Liked Songs when you click"),
+                ("de", "Spotify-Song schon in deinen Lieblingssongs", "speichert die Songs erst in deinen Lieblingssongs")):
             with self.subTest(lang=lang):
                 h = page.build_page(_classification(), added={S["A"], S["B"]}, lang=lang, target="liked")
                 self.assertIn(group, h)
@@ -595,9 +595,9 @@ class PageTargetTest(unittest.TestCase):
         self.assertEqual(_embedded(h)["en"]["page.status_will_add"], "Will be added")  # the pill stays
 
     def test_show_texts_in_english_and_german(self):
-        for lang, pill, button, footer in (
-                ("en", "On your list", "Add to list", "then “Save on Spotify” (⊕) in Spotify's player"),
-                ("de", "Auf deiner Liste", "Auf die Liste", "dann auf „Save on Spotify“ (⊕) im Spotify-Player")):
+        for lang, pill, button, footer, go in (
+                ("en", "On your list", "Add to list", "then “Save on Spotify” (⊕) in Spotify's player", "See your list"),
+                ("de", "Auf deiner Liste", "Auf die Liste", "dann auf „Save on Spotify“ (⊕) im Spotify-Player", "Liste ansehen")):
             with self.subTest(lang=lang):
                 h = page.build_page(_classification(), lang=lang, target="show")
                 texts = _embedded(h)[lang]
@@ -606,6 +606,9 @@ class PageTargetTest(unittest.TestCase):
                 self.assertIn(f">{button}</span>", h)
                 self.assertIn(footer, h)
                 self.assertIn("Save on Spotify", texts["page.done_intro"])
+                # the way on is the start page's list with links, not "Add your songs"
+                self.assertEqual(texts["web.review_add"], go)
+                self.assertIn(f'href="/#add"><span data-i18n="web.review_add">{go}</span>', h)
         h = page.build_page(_classification(), target="show")
         self.assertIn(">Automatically on your list</small>", h)
         self.assertIn("opens the song on Spotify, where you save it", h)
