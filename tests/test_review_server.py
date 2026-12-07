@@ -31,6 +31,7 @@ class ServerTest(unittest.TestCase):
         cls.port = cls.httpd.server_address[1]
         # the allowed origin depends on the port: build the handler again with the real one
         cls.httpd.RequestHandlerClass = srv.build_handler(cls.data, cls.port)
+        cls.token = cls.httpd.RequestHandlerClass.token  # what the server puts into the pages it sends
         threading.Thread(target=cls.httpd.serve_forever, daemon=True).start()
         cls.url = f"http://127.0.0.1:{cls.port}"
 
@@ -44,12 +45,17 @@ class ServerTest(unittest.TestCase):
         i18n.set_language("en")
         self.addCleanup(i18n.set_language, None)
 
-    def post(self, obj, raw=None, content_type="application/json", origin=None):
+    def post(self, obj, raw=None, content_type="application/json", origin="ours", token="ours"):
+        """Like the page: with our Origin and the token, unless a test passes others (None leaves the header out)."""
         body = raw if raw is not None else json.dumps(obj).encode("utf-8")
         req = urllib.request.Request(self.url + "/api/decision", data=body, method="POST",
                                      headers={"Content-Type": content_type})
+        origin = self.url if origin == "ours" else origin
+        token = self.token if token == "ours" else token
         if origin:
             req.add_header("Origin", origin)
+        if token:
+            req.add_header(srv.TOKEN_HEADER, token)
         try:
             with urllib.request.urlopen(req) as r:
                 return r.status, json.loads(r.read())
@@ -126,10 +132,15 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, origin="https://evil.example")[0], 403)
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, origin=self.url)[0], 200)
 
+    def test_missing_origin_or_token_gives_403(self):
+        self.assertEqual(self.post({"music_id": "1", "action": "skip"}, origin=None)[0], 403)
+        self.assertEqual(self.post({"music_id": "1", "action": "skip"}, token=None)[0], 403)
+        self.assertEqual(self.post({"music_id": "1", "action": "skip"}, token="x" + self.token[1:])[0], 403)
+
     def request(self, method, path, host, data=None):
         headers = {"Host": host}
         if data is not None:
-            headers["Content-Type"] = "application/json"
+            headers.update({"Content-Type": "application/json", "Origin": self.url, srv.TOKEN_HEADER: self.token})
         req = urllib.request.Request(self.url + path, data=data, method=method, headers=headers)
         try:
             with urllib.request.urlopen(req) as r:
@@ -158,7 +169,7 @@ class ServerTest(unittest.TestCase):
         self.assertTrue(answer.startswith(b"HTTP/1.0 403"), answer[:40])
 
     def test_page_audio_range_and_404(self):
-        status, raw, headers = self.get("/")
+        status, raw, headers = self.get("/review.html")  # "/" is the start page
         self.assertEqual((status, raw), (200, b"<html>page</html>"))
         self.assertTrue(headers["Server"].startswith("tiktok-to-spotify"), headers["Server"])
         status, raw, headers = self.get("/audio/123.mp3")

@@ -805,9 +805,12 @@ def run(data, apply, maximum, login_only=False, sp=None, hint=True, summary=None
         extra += t("spotify.summary_held", count=held)
     if apply:  # in a dry run "added 0" right after "Would add: N" reads like a failure; plan_dry says it all
         print(t(k("spotify.summary"), added=len(added_now), present=len(present), skipped=n_skipped, extra=extra))
-    if summary is not None:
+    if summary is not None:  # songs, present, added, rejected, public: what the start page shows
         summary.update({"new": len(new), "playlist": sp.playlist_name, "logged_in": sp.logged_in(),
-                        "ids": [x["spotify_id"] for x in new], "target": sp.save_to})
+                        "ids": [x["spotify_id"] for x in new], "target": sp.save_to,
+                        "songs": [{k: x[k] for k in ("title", "spotify_title", "artists", "spotify_id")} for x in new],
+                        "present": len(present), "added": len(added_now), "rejected": len(rejected),
+                        "public": sp.new_is_public})
     if not apply and hint:  # the command to copy keeps --playlist and --max, or it would write somewhere else
         quoted = _shell_arg(sp.playlist_name) if sp.name_given else ""
         if quoted is None:  # a name no shell quoting keeps intact: no command to copy

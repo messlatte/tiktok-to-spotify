@@ -53,6 +53,9 @@ TARGET_TEXTS = {
              "page.btn_add", "page.btn_paste", "page.btn_add_after_all"),
 }
 _variant = {}  # base key -> key for the current target, only while build_page runs
+# The page carries <meta name="tts-token" content="{{TTS_TOKEN}}">; review_server.py puts its random token there when it
+# sends the page, and the page sends it back with every POST. The file on disk never holds the token.
+TOKEN_PLACEHOLDER = "{{TTS_TOKEN}}"
 
 
 def group_of(item, added):
@@ -107,6 +110,9 @@ ICONS = {
     "speaker": '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
     "search": '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',
     "two": '<rect x="3" y="8" width="11" height="11" rx="2"/><path d="M8 4h10a2 2 0 0 1 2 2v10"/>',
+    "home": '<path d="M4 11.5L12 4.5l8 7"/><path d="M6.5 10v9.5h11V10"/>',
+    "upload": '<path d="M12 15V4.5M7.5 9L12 4.5 16.5 9"/><path d="M4.5 15v3.5a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1V15"/>',
+    "copy": '<rect x="8.5" y="8.5" width="11" height="11" rx="2"/><path d="M15.5 8.5V5.5a1 1 0 0 0-1-1h-9a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3"/>',
 }
 
 
@@ -284,6 +290,9 @@ kbd{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 
 .empty-state .big{font-size:17px;color:var(--text);font-weight:600}
 #done-nosong a{display:inline-flex;align-items:center;min-height:44px;padding:0 8px}
 .end{margin-top:auto;padding-top:32px;text-align:center;font-size:13px;color:var(--text2)}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-radius:10px;font-size:14px;font-weight:600;color:var(--accent-text)}
+.back svg{width:16px;height:16px}
+.top-row>a.icon-btn{color:var(--text2)}
 /* lists */
 .list{margin-top:20px;background:var(--surface);border:1px solid var(--sep);border-radius:16px;overflow:hidden}
 .row,.nosong article.card{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-height:64px;padding:10px 16px}
@@ -391,6 +400,7 @@ PLAYBACK_JS = """
 
 JS = r"""
 const SPOTIFY_ID=/^[A-Za-z0-9]{22}$/;
+const TOKEN=(document.querySelector('meta[name="tts-token"]')||{}).content||'';  // put in by the server, sent with every POST
 const CATALOGS=JSON.parse(document.getElementById('i18n').textContent);
 const ICONS=JSON.parse(document.getElementById('icons').textContent);
 const LANGS=['en','de'];
@@ -559,7 +569,7 @@ async function load(){
 async function send(id,action,sid){
   const body={music_id:id,action:action};if(sid)body.spotify_id=sid;
   let r;
-  try{r=await fetch('/api/decision',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)})}
+  try{r=await fetch('/api/decision',{method:'POST',headers:{'Content-Type':'application/json','X-TTS-Token':TOKEN},body:JSON.stringify(body)})}
   catch(e){banner(true,'page.banner_server_down');return fail(id,e)}  // no answer at all: the server is down
   try{
     const j=await r.json();
@@ -979,6 +989,11 @@ def exact_row(item, already_in=False, lang="en"):
             f'<div class="ra">{end}</div></div>')
 
 
+def back_link(lang):
+    """The way back to the start page (where songs go, the export, adding)."""
+    return f'<a class="back" href="/">{icon("chevL")}<span{i("web.review_back")}>{x("web.review_back", lang)}</span></a>'
+
+
 def p_muted(key, lang, **params):
     return f'<p class="muted"{i(key, **params)}>{x(key, lang, **params)}</p>'
 
@@ -1044,7 +1059,7 @@ def _build_page(classification, added, lang):
             f'<button type="button" class="btn btn-ghost" id="sheet-done"{i("page.sheet_done")}>{x("page.sheet_done", lang)}</button></div>'
             f'<div class="brand"><h1{i("page.title")}>{x("page.title", lang)}</h1>{p_muted("page.intro", lang, count=len(classification))}</div>'
             f'<nav class="tiles" {ia(lang, **{"aria-label": "page.sections"})}>{tiles}</nav>{your_call}'
-            f'<div class="side-foot"><div id="side-vol">{volume}</div>'
+            f'<div class="side-foot">{back_link(lang)}<div id="side-vol">{volume}</div>'
             f'<div class="foot-row"><span{i("page.lang_label")}>{x("page.lang_label", lang)}</span>'
             f'<div class="lang-switch" data-lang-switch role="group" aria-label="{x("page.lang_label", lang)}" '
             f'data-i18n-attr="aria-label:page.lang_label">{switch}</div></div></div></aside>')
@@ -1063,6 +1078,7 @@ def _build_page(classification, added, lang):
     progress = (f'<div class="progress" id="progress" data-total="{open_count}"><span class="count">{before}<b id="decided">0</b>{after}</span>'
                 f'<span class="bar"><i id="bar"></i></span>{nav}</div>')
     top = (f'<header class="top" id="top"><div class="top-row">'
+           f'<a class="icon-btn" href="/" {ia(lang, **{"aria-label": "web.review_back"})}>{icon("home")}</a>'
            f'<button type="button" class="picker" id="picker" aria-haspopup="dialog" aria-expanded="false" aria-controls="side">'
            f'<span class="pt"><small><span id="pk-eyebrow"></span> · <span id="pk-pos"></span></small><b id="pk-title"></b></span>{icon("chevD")}</button>'
            f'{info}<button type="button" class="icon-btn" id="vol-btn" aria-expanded="false" aria-controls="top-vol" '
@@ -1121,7 +1137,7 @@ def _build_page(classification, added, lang):
                  f'{view_title("page.unavailable_title", lang)}'
                  + (f'<div class="list">{gone}</div>' if gone else p_muted("page.none", lang)) + '</section>')
 
-    footer = f'<footer class="end">{next_step}</footer>'
+    footer = f'<footer class="end">{next_step}<p>{back_link(lang)}</p></footer>'
 
     def fill(value):
         # the browser does not know the platform, so {command} is filled in here
@@ -1130,14 +1146,15 @@ def _build_page(classification, added, lang):
         return value.replace("{command}", COMMAND)
 
     # both catalogs, only what the page needs; "<" is escaped so a text can never end the script element
-    texts = {code: {k: fill(v) for k, v in subset(code, ("page.", "reason.")).items() if not k.startswith("page.cli_")}
-             for code in LANGUAGES}
+    texts = {code: {k: fill(v) for k, v in subset(code, ("page.", "reason.", "web.review_")).items()
+                    if not k.startswith("page.cli_")} for code in LANGUAGES}
     for code in LANGUAGES:  # the client renders the base keys: give them the target's wording
         texts[code].update({base: texts[code][variant] for base, variant in _variant.items()})
     catalogs = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")
     icons = json.dumps({n: ICONS[n] for n in ("check", "skip", "play")}).replace("<", "\\u003c")
     return ('<!doctype html>'
             f'<html lang="{e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+            f'<meta name="tts-token" content="{TOKEN_PLACEHOLDER}">'
             f'<meta name="color-scheme" content="light dark"><title{i("page.title")}>{x("page.title", lang)}</title>'
             "<script>document.documentElement.classList.add('js')</script>"
             f'<style>{CSS}</style><script>{PLAYBACK_JS}</script></head><body>'
@@ -1145,6 +1162,526 @@ def _build_page(classification, added, lang):
             f'<div class="views">{"".join(views)}</div>{footer}</div></main></div></div>'
             f'<script type="application/json" id="i18n">{catalogs}</script>'
             f'<script type="application/json" id="icons">{icons}</script><script>{JS}</script></body></html>')
+
+
+# ---------------------------------------------------------------- the start page (served by review_server at /)
+
+# Same tokens and system fonts as the review page (CSS above); these rules add the steps, the cards and the forms.
+START_CSS = """
+body.start .main{padding-bottom:40px}
+.brand a{display:inline-flex;align-items:center;min-height:44px;color:inherit}
+.brand a:hover{text-decoration:none}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.stp{display:flex;align-items:flex-start;gap:12px;min-height:56px;padding:10px;border-radius:10px;color:var(--text)}
+.stp:hover{background:var(--fill);text-decoration:none}
+.stp[aria-current="true"]{background:var(--accent-soft)}
+.num{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--fill);font-size:13px;font-weight:700;color:var(--text2)}
+.num svg{width:16px;height:16px}
+.done .num{background:var(--ok-soft);color:var(--ok)}
+.stp b,.stp small{display:block}
+.stp b{font-size:14px;line-height:20px;font-weight:600}
+.stp small{font-size:13px;line-height:18px;color:var(--text2);overflow-wrap:anywhere}
+.screen{width:100%;max-width:760px;margin:0 auto}
+.screen h2{margin:0 0 8px;font-size:26px;line-height:32px;font-weight:700;letter-spacing:-.015em}
+.screen h3{margin:0;font-size:17px;line-height:22px;font-weight:650}
+.lead{margin:0 0 20px;color:var(--text2);max-width:68ch}
+.scards,.choices,.howto{list-style:none;margin:0 0 20px;padding:0;display:flex;flex-direction:column;gap:12px}
+.scard,.choice,.howto>li,.panel2{background:var(--surface);border:1px solid var(--sep);border-radius:18px;box-shadow:var(--shadow)}
+.scard{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px;padding:16px 20px}
+.scard .num{width:36px;height:36px;font-size:15px}
+.stt{flex:1 1 140px;min-width:0}
+.stt b{display:block;font-size:17px;line-height:22px}
+.stt span{display:block;font-size:14px;line-height:20px;color:var(--text2);overflow-wrap:anywhere}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+a.btn-s{display:inline-flex;align-items:center;gap:8px;color:var(--text)}
+.btn-s svg{width:16px;height:16px}
+a.btn-s:hover{text-decoration:none}
+a.btn{text-decoration:none}
+.go{display:flex;flex-wrap:wrap;gap:12px;margin:8px 0 0}
+.go .btn-add{min-width:0}
+.safe{margin-top:28px;border-top:1px solid var(--sep);padding-top:8px}
+.safe summary{display:flex;align-items:center;min-height:48px;font-weight:600;color:var(--accent-text);cursor:pointer}
+.safe ul{margin:4px 0 12px;padding-left:20px}
+.safe li{margin:0 0 6px}
+.safe p{margin:0 0 4px;font-size:13px;color:var(--text2);overflow-wrap:anywhere}
+.choice{display:flex;align-items:flex-start;gap:14px;padding:16px 20px;cursor:pointer}
+.choice:has(input:checked){border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.choice input[type=radio]{flex:none;width:22px;height:22px;margin:1px 0 0;accent-color:var(--accent)}
+.choice .ct{flex:1;min-width:0}
+.choice .ct>b{font-size:17px;line-height:22px}
+.choice .ct>span{display:block;margin-top:4px;font-size:14px;line-height:20px;color:var(--text2)}
+.choice .ct>span.badge{display:inline-flex;margin:0 0 0 8px;vertical-align:2px}
+.field{margin-top:12px}
+.field label{display:block;margin:0 0 6px 2px;font-size:13px;font-weight:600;color:var(--text2)}
+.field input{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--text2);border-radius:12px;background:var(--surface)}
+.howto{counter-reset:how}
+.howto>li{padding:16px 20px;counter-increment:how}
+.howto>li>h3{display:flex;align-items:center;gap:12px}
+.howto>li>h3::before{content:counter(how);flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--fill);font-size:13px;font-weight:700;color:var(--text2)}
+.howto p,.howto ul{margin:8px 0 0}
+.howto ul{padding-left:20px}
+.copyrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.copyrow code{font-size:14px;padding:8px 10px}
+.box{margin:12px 0;padding:12px 16px;border-radius:12px;font-size:14px;line-height:20px;background:var(--fill);overflow-wrap:anywhere;white-space:pre-line}
+.box.warn{background:var(--warn-soft);border-left:4px solid var(--warn)}
+.box.ok{background:var(--ok-soft);border-left:4px solid var(--ok)}
+.box.err{background:var(--err-soft);border-left:4px solid var(--err)}
+.box b{display:block;margin-bottom:2px}
+.drop{display:flex;flex-direction:column;align-items:center;gap:10px;margin:16px 0;padding:28px 16px;border:2px dashed var(--text2);border-radius:18px;background:var(--surface);text-align:center}
+.drop.over{border-color:var(--accent);background:var(--accent-soft)}
+.drop>svg{width:32px;height:32px;color:var(--accent-text)}
+.drop b{font-size:17px}
+.panel2{margin:16px 0;padding:16px 20px}
+.prog{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.prog li{display:flex;align-items:flex-start;gap:12px;min-height:44px;padding:6px 0;color:var(--text2)}
+.prog li.now,.prog li.done{color:var(--text)}
+.prog li.now b{font-weight:700}
+.prog .pt{flex:1;min-width:0}
+.prog b{display:block;font-weight:500;font-size:15px;line-height:22px}
+.prog small{display:block;font-size:13px;color:var(--text2)}
+.prog .bar{display:block;margin-top:6px}
+.prog li.stop .num{background:var(--warn-soft);color:var(--warn)}
+.prog li.fail .num{background:var(--err-soft);color:var(--err)}
+.prog li.now .num{background:var(--accent);color:var(--on-accent)}
+.ubar{display:flex;align-items:center;gap:12px;margin:16px 0;font-size:14px}
+.songs{list-style:none;margin:12px 0;padding:0;max-height:420px;overflow:auto;background:var(--surface);border:1px solid var(--sep);border-radius:16px}
+.songs li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;min-height:56px;padding:8px 16px}
+.songs li+li{border-top:1px solid var(--sep)}
+.songs .rt b{font-weight:600}
+.count-line{margin:4px 0 0;font-size:14px;color:var(--text2)}
+@media (max-width:959px){
+  .top-row .tb{flex:1;min-width:0;margin:0;font-size:17px;line-height:22px;font-weight:700;padding-left:4px}
+  .screen h2{font-size:22px;line-height:28px}
+  .scard,.choice,.howto>li,.panel2{padding:14px 16px}
+  .go .btn{flex:1 1 100%}
+}
+@media (hover:none){#drop-title{display:none}}  /* nothing to drag on a phone: the button says it */
+"""
+
+
+def build_start_page(lang="en"):
+    """The start page: what the tool does, the three steps with their state, and one screen per step (where songs
+    go, the Spotify app, the TikTok export with progress, adding). The client code fills the states from
+    /api/state; every text is a catalog key (web.*, plus the CLI's setup and export texts) in both languages."""
+    def tx(key, tag="span", cls="", **params):
+        c = f' class="{cls}"' if cls else ""
+        return f'<{tag}{c}{i(key, **params)}>{x(key, lang, **params)}</{tag}>'
+
+    def btn(key, attrs, cls="btn-s"):
+        return f'<button type="button" class="{cls}" {attrs}{i(key)}>{x(key, lang)}</button>'
+
+    switch = "".join(f'<button type="button" data-lang="{code}" aria-pressed="{"true" if code == lang else "false"}">'
+                     f'{code.upper()}</button>' for code in LANGUAGES)
+    lang_switch = (f'<div class="lang-switch" data-lang-switch role="group" aria-label="{x("page.lang_label", lang)}" '
+                   f'data-i18n-attr="aria-label:page.lang_label">{switch}</div>')
+    steps = "".join(
+        f'<li><a class="stp" href="{href}" data-step="{n}" aria-current="false"><span class="num">{n}</span>'
+        f'<span>{tx(f"web.step{n}", "b")}<small class="st-{n}"></small></span></a></li>'
+        for n, href in ((1, "#target"), (2, "#export"), (3, "#add")))
+    side = (f'<aside class="side" {ia(lang, **{"aria-label": "web.steps_label"})}>'
+            f'<div class="brand"><h1><a href="#start"{i("page.title")}>{x("page.title", lang)}</a></h1></div>'
+            f'<nav {ia(lang, **{"aria-label": "web.steps_label"})}><ol class="steps">{steps}</ol></nav>'
+            f'<div class="side-foot"><div class="foot-row">{tx("page.lang_label")}{lang_switch}</div></div></aside>')
+    top = f'<header class="top"><div class="top-row"><h1 class="tb"{i("page.title")}>{x("page.title", lang)}</h1>{lang_switch}</div></header>'
+    banner = f'<div id="banner" class="banner" role="alert" hidden>{icon("alert")}<span id="banner-text"></span></div>'
+
+    cards = "".join(
+        f'<li class="scard" data-card="{n}"><span class="num">{n}</span><div class="stt">{tx(f"web.step{n}", "b")}'
+        f'<span class="st-{n}"></span></div><div class="acts" id="acts-{n}"></div></li>' for n in (1, 2, 3))
+    start = (f'<section class="screen" data-screen="start">{tx("web.start_title", "h2")}{tx("web.intro", "p", "lead")}'
+             f'<ol class="scards">{cards}</ol><div class="go"><a class="btn btn-add" id="next" href="#target"></a></div>'
+             f'<details class="safe"><summary{i("web.safe_title")}>{x("web.safe_title", lang)}</summary><ul>'
+             f'{tx("web.safe_local", "li")}{tx("web.safe_password", "li")}{tx("web.safe_open", "li")}</ul>'
+             f'<p id="place-settings"></p><p id="place-data"></p></details></section>')
+
+    def choice(value, title, text, extra=""):
+        return (f'<div class="choice-wrap"><label class="choice"><input type="radio" name="target" value="{value}">'
+                f'<span class="ct">{tx(title, "b")}{extra}{tx(text)}</span></label></div>')
+    playlist_field = (f'<div class="field" id="pl-field" hidden><label for="pl-name"{i("web.playlist_label")}>'
+                      f'{x("web.playlist_label", lang)}</label><input id="pl-name" type="text" maxlength="100" '
+                      f'autocomplete="off"></div>')
+    target = (f'<section class="screen" data-screen="target" hidden>{tx("setup.target_title", "h2")}'
+              f'<form id="target-form"><div class="choices" role="radiogroup">'
+              f'{choice("liked", "web.liked_title", "web.liked_text", tx("web.default_badge", cls="badge"))}'
+              f'{choice("playlist", "web.playlist_title", "web.playlist_text")}{playlist_field}'
+              f'{choice("show", "web.show_title", "web.show_text")}</div>'
+              f'{tx("web.needs_app", "p", "lead")}<div id="target-msg" class="box err" hidden></div>'
+              f'<div class="go"><button type="submit" class="btn btn-add"{i("web.save_continue")}>'
+              f'{x("web.save_continue", lang)}</button></div></form></section>')
+
+    dashboard = f'<a class="btn-s" id="dashboard" target="_blank" rel="noopener noreferrer" href="{setup_dashboard()}">{icon("ext")} {tx("web.open_dashboard")}</a>'
+    spotify = (f'<section class="screen" data-screen="spotify" hidden>{tx("web.spotify_title", "h2")}'
+               f'<div id="sp-show" class="box" hidden></div><div id="sp-steps">'
+               f'<p class="box warn">{tx("setup.s1_text")} {tx("web.premium_users")}</p>'
+               f'<ol class="howto"><li>{tx("setup.s2_name", "h3")}{tx("web.s2_text", "p")}<p>{dashboard}</p></li>'
+               f'<li>{tx("setup.s3_name", "h3")}{tx("web.s3_intro", "p")}<ul>{tx("web.s3_name", "li")}{tx("web.s3_desc", "li")}'
+               f'<li>{tx("web.s3_redirect")}<div class="copyrow"><code id="redirect"></code>'
+               f'{btn("web.copy", "id=copy")}</div></li>{tx("web.s3_apis", "li")}</ul>{tx("web.s3_save", "p")}</li>'
+               f'<li>{tx("setup.s4_name", "h3")}{tx("setup.s4_text", "p")}<div class="field">'
+               f'<label for="client-id"{i("web.client_id_label")}>{x("web.client_id_label", lang)}</label>'
+               f'<input id="client-id" type="text" inputmode="text" autocomplete="off" spellcheck="false" maxlength="64"></div>'
+               f'<p class="count-line" id="cid-saved" hidden></p></li>'
+               f'<li>{tx("setup.s5_name", "h3")}{tx("web.s5_text", "p")}<div id="sp-msg" class="box" hidden></div>'
+               f'<div class="go"><button type="button" class="btn btn-add" id="connect"></button>'
+               f'<a class="btn btn-skip" id="sp-continue" href="#export" hidden{i("web.continue")}>{x("web.continue", lang)}</a>'
+               f'<a class="btn-s" id="login-link" target="_blank" rel="noopener" hidden{i("web.connect_open")}>'
+               f'{x("web.connect_open", lang)}</a></div></li></ol></div></section>')
+
+    mb = UPLOAD_MB
+    export = (f'<section class="screen" data-screen="export" hidden>{tx("web.export_title", "h2")}'
+              f'<div id="run" class="panel2" hidden>{tx("web.run_title", "h3")}<ol class="prog" id="prog"></ol>'
+              f'<div id="run-msg" class="box" hidden></div><div class="go" id="run-acts"></div></div>'
+              f'<div id="ubar" class="ubar" hidden><span id="ubar-text"></span><span class="bar"><i id="ubar-fill"></i></span></div>'
+              f'<div id="upload">{tx("cli.export_how", "p", "lead")}'
+              f'<div class="drop" id="drop">{icon("upload")}<b id="drop-title"{i("web.drop_title")}>{x("web.drop_title", lang)}</b>'
+              f'{btn("web.choose_file", "id=pick", "btn btn-skip")}<span class="muted"{i("web.drop_hint", mb=mb)}>'
+              f'{x("web.drop_hint", lang, mb=mb)}</span><input type="file" id="file" class="vh" accept=".zip,.json" tabindex="-1"></div>'
+              f'<div id="upload-msg" class="box err" role="alert" hidden></div></div></section>')
+
+    add = (f'<section class="screen" data-screen="add" hidden><h2 id="add-title"{i("web.add_title")}>{x("web.add_title", lang)}</h2>'
+           f'<p class="lead" id="add-target"></p><div id="add-msg" class="box" hidden></div><div id="add-body"></div>'
+           f'<div class="go" id="add-acts"></div></section>')
+
+    def fill(value):
+        if isinstance(value, dict):
+            return {form: text.replace("{command}", COMMAND) for form, text in value.items()}
+        return value.replace("{command}", COMMAND)
+
+    keys = ("web.", "setup.", "page.title", "page.lang_label", "cli.export_how", "cli.step_", "cli.places_",
+            "spotify.created_public")
+    texts = {code: {k: fill(v) for k, v in subset(code, keys).items()} for code in LANGUAGES}
+    catalogs = json.dumps(texts, ensure_ascii=False).replace("<", "\\u003c")
+    icons = json.dumps({n: ICONS[n] for n in ("check", "warn", "alert", "ext")}).replace("<", "\\u003c")
+    return ('<!doctype html>'
+            f'<html lang="{e(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
+            f'<meta name="tts-token" content="{TOKEN_PLACEHOLDER}">'
+            f'<meta name="color-scheme" content="light dark"><title{i("page.title")}>{x("page.title", lang)}</title>'
+            f'<style>{CSS}{START_CSS}</style></head><body class="start">'
+            f'<div class="app">{side}<div class="col">{top}<main class="main"><div class="wrap">{banner}'
+            f'{start}{target}{spotify}{export}{add}</div></main></div></div>'
+            f'<script type="application/json" id="i18n">{catalogs}</script>'
+            f'<script type="application/json" id="icons">{icons}</script><script>{START_JS}</script></body></html>')
+
+
+def setup_dashboard():
+    from .setup_wizard import DASHBOARD  # late: setup_wizard pulls in the Spotify client
+
+    return DASHBOARD
+
+
+UPLOAD_MB = 100  # shown on the start page; review_server.UPLOAD_MAX is the limit it enforces (a test keeps them equal)
+
+# The start page's client code: reads /api/state (every second while something runs), shows one screen per step
+# (#start, #target, #spotify, #export, #add) and sends every POST with the token from the <meta> tag. Texts only via
+# textContent from the catalogs; user data (titles, paths, names) is never inserted as HTML.
+START_JS = r"""
+(function(){
+const TOKEN=(document.querySelector('meta[name="tts-token"]')||{}).content||'';
+const CATALOGS=JSON.parse(document.getElementById('i18n').textContent);
+const ICONS=JSON.parse(document.getElementById('icons').textContent);
+const LANGS=['en','de'],SCREENS=['start','target','spotify','export','add'],CLIENT_ID=/^[0-9a-fA-F]{32}$/;
+let lang='en',S=null,view='start',timer=null,preview=null,addStarted=false,uploadPct=null,loginUrl=null;
+const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
+function pick(v,c){if(v&&typeof v==='object')return(c===1&&'one' in v)?v.one:(v.other===undefined?'':v.other);return v}
+function tr(key,p){
+  p=p||{};let v=(CATALOGS[lang]||{})[key];if(v===undefined)v=(CATALOGS.en||{})[key];if(v===undefined)return key;
+  return String(pick(v,p.count)).replace(/\{(\w+)\}/g,(m,n)=>!(n in p)?m:(p[n]&&typeof p[n]==='object'?tr(p[n].k):String(p[n])));
+}
+function put(node,key,params){  // catalog text; params {x:{k:key}} are texts too, so a language switch renders all of it again
+  if(!node)return node;node.dataset.i18n=key;
+  if(params&&Object.keys(params).length)node.dataset.i18nParams=JSON.stringify(params);else delete node.dataset.i18nParams;
+  node.textContent=tr(key,params);return node;
+}
+function el(tag,cls,key,params){const n=document.createElement(tag);if(cls)n.className=cls;if(key)put(n,key,params);return n}
+function applyI18n(){
+  $$('[data-i18n]').forEach(n=>{let p={};try{if(n.dataset.i18nParams)p=JSON.parse(n.dataset.i18nParams)}catch(e){}n.textContent=tr(n.dataset.i18n,p)});
+  $$('[data-i18n-attr]').forEach(n=>n.dataset.i18nAttr.split(';').forEach(pair=>{const i=pair.indexOf(':');if(i>0)n.setAttribute(pair.slice(0,i).trim(),tr(pair.slice(i+1).trim()))}));
+}
+function chooseLang(){
+  try{const s=localStorage.getItem('tts_lang');if(LANGS.includes(s))return s}catch(e){}
+  const wanted=navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language];
+  for(const l of wanted){const h=String(l||'').toLowerCase().split('-')[0];if(LANGS.includes(h))return h}
+  return 'en';
+}
+function setLang(l,remember){
+  lang=l;document.documentElement.lang=l;
+  if(remember)try{localStorage.setItem('tts_lang',l)}catch(e){}
+  $$('[data-lang-switch] button[data-lang]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lang===l)));
+  applyI18n();
+}
+function svg(name){
+  const s=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  for(const [k,v] of [['viewBox','0 0 24 24'],['fill','none'],['stroke','currentColor'],['stroke-width','2'],['stroke-linecap','round'],['stroke-linejoin','round'],['aria-hidden','true']])s.setAttribute(k,v);
+  s.innerHTML=ICONS[name];return s;  // our own constant, never user data
+}
+function box(node,kind,key,params){node.className='box'+(kind?' '+kind:'');node.textContent='';if(key)put(node,key,params);node.hidden=false;return node}
+function hide(node){node.hidden=true;node.textContent=''}
+function answerText(node,a){  // the server's answer: its key in this page's language, else its text
+  const j=a.json||{},mb=Math.round(((S&&S.upload_max)||104857600)/1048576);
+  if(j.key&&tr(j.key)!==j.key)put(node,j.key,{how:{k:'cli.export_how'},mb:mb});else{delete node.dataset.i18n;node.textContent=j.error||String(a.status)}
+}
+async function api(path,body){
+  try{
+    const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json','X-TTS-Token':TOKEN},body:JSON.stringify(body||{})});
+    let j={};try{j=await r.json()}catch(e){}
+    return {ok:r.ok,status:r.status,json:j||{}};
+  }catch(e){down(true);return {ok:false,status:0,json:{key:'web.server_down'}}}
+}
+function down(on){const b=$('#banner');if(on)put($('#banner-text'),'web.server_down');b.hidden=!on}
+function busy(){return !!S&&(S.run.state==='running'||S.spotify.login==='waiting'||S.add.state==='running'||uploadPct!==null)}
+function schedule(){clearTimeout(timer);timer=setTimeout(refresh,busy()?1000:5000)}
+async function refresh(){
+  try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw new Error(r.status);S=await r.json();down(false)}
+  catch(e){down(true);schedule();return}
+  render();schedule();
+}
+// ---- what comes next
+const connected=()=>S.spotify.connected&&S.spotify.scopes_ok;
+function next(){
+  if(!S.target)return['#target','web.next_target'];
+  if(S.target!=='show'&&!connected())return['#spotify','web.next_spotify'];
+  const st=S.run.state;
+  if(st==='running')return['#export','web.next_progress'];
+  if(!S.review.exists)return['#export',st==='idle'?'web.next_export':'web.next_progress'];
+  if(S.review.decided<S.review.to_decide)return['/review.html','web.next_review'];
+  return['#add',S.target==='show'?'web.next_show':'web.next_add'];
+}
+function stepStates(){
+  const t=S.target,run=S.run,rv=S.review,keys=run.step_keys||[];
+  const one=[[t?'web.st_target_'+t:'web.st_target_none',t==='playlist'?{name:S.playlist}:{}]];
+  if(t&&t!=='show')one.push([connected()?'web.st_spotify_on':'web.st_spotify_off',{}]);
+  const two={idle:['web.st_export_none',{}],running:['web.st_export_running',{n:(run.step||0)+1,total:keys.length}],
+    stopped:['web.st_export_stopped',{}],incomplete:['web.st_export_stopped',{}],failed:['web.st_export_failed',{}],
+    done:['web.st_export_done',{count:run.favorites||0}]}[run.state]||['web.st_export_none',{}];
+  const three=rv.exists?['web.st_choose_open',{n:rv.decided,total:rv.to_decide}]:['web.st_choose_none',{}];
+  return {1:{lines:one,done:!!t&&(t==='show'||connected())},2:{lines:[two],done:run.state==='done'},
+          3:{lines:[three],done:S.add.state==='done'}};
+}
+function renderSteps(){
+  const st=stepStates();
+  for(const n of [1,2,3]){
+    $$('.st-'+n).forEach(node=>{node.textContent='';st[n].lines.forEach(([k,p],i)=>{if(i)node.append(' · ');node.append(el('span','',k,p))})});
+    $$('[data-step="'+n+'"],[data-card="'+n+'"]').forEach(c=>{
+      c.classList.toggle('done',st[n].done);const num=$('.num',c);num.textContent='';
+      if(st[n].done)num.appendChild(svg('check'));else num.textContent=n;
+    });
+  }
+  $('[data-step="3"]').href=S.review.exists?'/review.html':'#export';
+  const a1=$('#acts-1'),a2=$('#acts-2'),a3=$('#acts-3');[a1,a2,a3].forEach(a=>a.textContent='');
+  const link=(href,key)=>{const a=el('a','btn-s',key);a.href=href;return a};
+  a1.append(link('#target',S.target?'web.change':'web.open'));
+  if(S.target&&S.target!=='show')a1.append(link('#spotify','web.next_spotify'));
+  a2.append(link('#export','web.open'));
+  if(S.review.exists){a3.append(link('/review.html','web.open'),link('#add',S.target==='show'?'web.next_show':'web.next_add'))}
+  const [href,key]=next(),b=$('#next');b.href=href;put(b,key);
+  put($('#place-settings'),'cli.places_settings',{path:S.places.settings});
+  put($('#place-data'),'cli.places_data',{path:S.places.data});
+}
+// ---- where songs go
+function initTarget(){
+  const t=S.target||'liked';
+  $$('input[name=target]').forEach(r=>{r.checked=r.value===t});
+  $('#pl-name').value=S.playlist||'';togglePlaylist();
+  if(S.target_error){box($('#target-msg'),'err');$('#target-msg').textContent=S.target_error}else hide($('#target-msg'));
+}
+function togglePlaylist(){const on=($('input[name=target]:checked')||{}).value==='playlist';$('#pl-field').hidden=!on}
+async function saveTarget(ev){
+  ev.preventDefault();
+  const v=($('input[name=target]:checked')||{}).value,body={save_to:v};
+  if(v==='playlist')body.playlist_name=$('#pl-name').value;
+  const r=await api('/api/target',body);
+  if(!r.ok){answerText(box($('#target-msg'),'err'),r);return}
+  hide($('#target-msg'));await refresh();go(v==='show'?next()[0]:'#spotify');
+}
+// ---- the Spotify app
+function renderSpotify(){
+  const show=S.target==='show',sp=S.spotify,msg=$('#sp-msg');
+  $('#sp-steps').hidden=show;
+  if(show)box($('#sp-show'),'','web.connect_show');else hide($('#sp-show'));
+  $('#redirect').textContent=S.redirect_uri;$('#dashboard').href=S.dashboard;
+  const saved=$('#cid-saved');if(sp.client_id){saved.hidden=false;put(saved,'web.client_id_saved',{id:sp.client_id})}else saved.hidden=true;
+  put($('#connect'),connected()?'web.connect_again':'web.connect');
+  $('#connect').className='btn '+(connected()?'btn-skip':'btn-add');  // once connected, "Continue" is the next step
+  $('#sp-continue').className='btn '+(connected()?'btn-add':'btn-skip');
+  $('#sp-continue').hidden=!connected();$('#sp-continue').href=next()[0];
+  if(connected())$('#sp-continue').after($('#connect'));else $('#connect').after($('#sp-continue'));
+  $('#login-link').hidden=!(sp.login==='waiting'&&loginUrl);if(loginUrl)$('#login-link').href=loginUrl;
+  if(sp.login==='waiting')box(msg,'','web.connect_waiting');
+  else if(sp.login==='failed'){
+    box(msg,'err','setup.s5_failed',{message:sp.error||''});
+    msg.append('\n',el('span','','web.redirect_hint',{redirect:S.redirect_uri}));
+    if(sp.hint_403)msg.append('\n',el('span','','setup.s5_hint_403'));
+  }
+  else if(connected())box(msg,'ok',S.target==='liked'?'setup.s5_ok_liked':'setup.s5_ok');
+  else if(sp.connected&&!sp.scopes_ok)box(msg,'warn','web.scope_other');
+  else if(!msg.dataset.keep)hide(msg);
+}
+async function connect(){
+  const msg=$('#sp-msg'),input=$('#client-id'),v=input.value.trim();
+  delete msg.dataset.keep;
+  if(v&&!CLIENT_ID.test(v)){box(msg,'err','web.client_id_invalid');msg.dataset.keep='1';return}
+  if(!v&&!S.spotify.client_id){box(msg,'err','web.client_id_missing');msg.dataset.keep='1';return}
+  const w=window.open('about:blank','_blank');  // opened inside the click, so the browser doesn't block it as a pop-up
+  if(v){const r=await api('/api/client-id',{client_id:v});if(!r.ok){if(w)w.close();answerText(box(msg,'err'),r);msg.dataset.keep='1';return}input.value=''}
+  const r=await api('/api/connect',{});
+  if(!r.ok){if(w)w.close();answerText(box(msg,'err'),r);msg.dataset.keep='1';return}
+  loginUrl=r.json.url;
+  if(w){try{w.opener=null}catch(e){}w.location.href=loginUrl}
+  await refresh();
+}
+async function copyRedirect(){
+  const b=$('#copy');
+  try{await navigator.clipboard.writeText(S.redirect_uri)}catch(e){const s=getSelection(),g=document.createRange();g.selectNodeContents($('#redirect'));s.removeAllRanges();s.addRange(g);return}
+  put(b,'web.copied');setTimeout(()=>put(b,'web.copy'),2000);
+}
+// ---- the TikTok export
+function renderExport(){
+  const run=S.run,keys=run.step_keys||[],st=run.state,mb=Math.round(S.upload_max/1048576);
+  const ub=$('#ubar');ub.hidden=uploadPct===null;
+  if(uploadPct!==null){put($('#ubar-text'),'web.uploading',{percent:uploadPct});$('#ubar-fill').style.width=uploadPct+'%'}
+  $('#upload').hidden=st==='running'||uploadPct!==null;
+  put($('#drop-title'),st==='idle'?'web.drop_title':'web.upload_again');
+  $$('#upload .lead').forEach(p=>p.hidden=st!=='idle'||!!$('#upload-msg').textContent);  // the type error repeats it
+  const hint=$('[data-i18n="web.drop_hint"]');if(hint)put(hint,'web.drop_hint',{mb:mb});
+  const panel=$('#run');panel.hidden=st==='idle';if(st==='idle')return;
+  const list=$('#prog');list.textContent='';
+  keys.forEach((k,i)=>{
+    const li=el('li'),num=el('span','num'),pt=el('span','pt');
+    let cls=st==='done'||(run.step!==null&&i<run.step)?'done':'';
+    if(run.step===i&&st==='running')cls='now';
+    if(run.step===i&&(st==='stopped'||st==='incomplete'))cls='stop';
+    if(run.step===i&&st==='failed')cls='fail';
+    li.className=cls;
+    if(cls==='done')num.appendChild(svg('check'));else if(cls==='stop')num.appendChild(svg('warn'));else if(cls==='fail')num.appendChild(svg('alert'));else num.textContent=i+1;
+    pt.appendChild(el('b','',k));
+    const counts=i===1&&run.favorites?[run.tiktok_done,run.favorites,'web.run_tiktok']:i===2&&run.spotify_total?[run.spotify_done,run.spotify_total,'web.run_spotify']:null;
+    if(counts&&(cls==='now'||cls==='stop'||cls==='done')){
+      pt.appendChild(el('small','',counts[2],{done:counts[0],count:counts[1]}));
+      const bar=el('span','bar'),fill=el('i');fill.style.width=Math.min(100,counts[0]/counts[1]*100).toFixed(1)+'%';bar.appendChild(fill);pt.appendChild(bar);
+    }
+    li.append(num,pt);list.appendChild(li);
+  });
+  const msg=$('#run-msg'),acts=$('#run-acts');acts.textContent='';
+  const action=(key,body,cls)=>{const b=el('button',cls||'btn btn-skip',key);b.type='button';b.onclick=async()=>{const r=await api('/api/run',body);if(!r.ok)answerText(box(msg,'err'),r);await refresh()};return b};
+  if(st==='running')box(msg,'','web.run_note');
+  else if(st==='stopped'||st==='incomplete'){
+    box(msg,'warn');msg.append(el('b','','web.run_stopped_title'),el('span','','web.run_stopped_text'),'\n',el('span','','web.run_missing_text'));
+    acts.append(action('web.resume',{},'btn btn-add'),action('web.resume_missing',{accept_missing:true}));
+  }else if(st==='failed'){
+    box(msg,'err');
+    if(run.message)msg.append(el('b','','web.prereq_title'),document.createTextNode(run.message));
+    else msg.append(el('span','','cli.step_failed',{name:{k:keys[run.step]||''},code:run.code}),'\n',el('span','','web.run_log',{path:run.log}));
+    acts.append(action('web.retry',{}));
+  }else if(st==='done'){
+    box(msg,'ok','web.run_done',{count:run.favorites||0});
+    const a=el('a','btn btn-add','web.next_review');a.href='/review.html';acts.append(a);
+  }
+}
+function upload(file){
+  const msg=$('#upload-msg'),mb=Math.round(S.upload_max/1048576);hide(msg);
+  const name=file.name||'',ext=name.includes('.')?name.split('.').pop().toLowerCase():'';
+  if(!['zip','json'].includes(ext)){put(box(msg,'err'),'web.upload_type',{how:{k:'cli.export_how'}});renderExport();return}
+  if(file.size>S.upload_max){box(msg,'err','web.upload_too_large',{mb:mb});return}
+  if(!file.size){box(msg,'err','web.upload_empty');return}
+  const x=new XMLHttpRequest();
+  x.open('POST','/api/upload');x.setRequestHeader('X-TTS-Token',TOKEN);
+  x.setRequestHeader('X-TTS-Filename',encodeURIComponent(name));x.setRequestHeader('Content-Type','application/octet-stream');
+  x.upload.onprogress=e=>{if(e.lengthComputable){uploadPct=Math.round(e.loaded/e.total*100);renderExport()}};
+  x.onload=()=>{uploadPct=null;let j={};try{j=JSON.parse(x.responseText)}catch(e){}if(x.status!==200)answerText(box(msg,'err'),{json:j,status:x.status});refresh()};
+  x.onerror=()=>{uploadPct=null;down(true);renderExport()};
+  uploadPct=0;renderExport();x.send(file);
+}
+// ---- adding (or the list for "just show me")
+async function loadPreview(){preview=null;renderAdd();preview=await api('/api/add/preview',{});renderAdd()}
+function songList(songs,links){
+  const ul=el('ul','songs');
+  songs.forEach(s=>{
+    const li=el('li'),rt=el('div','rt'),b=el('b');b.textContent=s.spotify_title||s.title;rt.appendChild(b);
+    if(s.artists){const a=el('span');a.textContent=s.artists;rt.appendChild(a)}
+    li.appendChild(rt);
+    if(links){const a=el('a','link','web.open_song');a.href=s.url;a.target='_blank';a.rel='noopener noreferrer';a.prepend(svg('ext'));li.appendChild(a)}
+    ul.appendChild(li);
+  });
+  return ul;
+}
+function renderAdd(){
+  const msg=$('#add-msg'),body=$('#add-body'),acts=$('#add-acts'),head=$('#add-target'),ad=S.add;
+  body.textContent='';acts.textContent='';hide(msg);head.textContent='';
+  put($('#add-title'),S.target==='show'?'web.show_list_title':'web.add_title');
+  const back=el('a','btn btn-skip','web.open_review');back.href='/review.html';
+  if(addStarted&&ad.state&&ad.state!=='idle'){
+    put(head,ad.target==='liked'?'web.add_to_liked':'web.add_to_playlist',{name:ad.playlist||S.playlist});
+    if(ad.state==='running'){
+      box(msg,'','web.adding',{done:ad.done||0,total:ad.total||0});
+      const bar=el('span','bar'),fill=el('i');fill.style.width=(ad.total?Math.min(100,(ad.done||0)/ad.total*100):0).toFixed(1)+'%';bar.appendChild(fill);msg.append('\n',bar);
+      return;
+    }
+    if(ad.state==='failed'){box(msg,'err','web.add_failed',{message:ad.error||''});acts.append(back);return}
+    box(msg,'ok','web.add_result',{added:ad.added||0,present:ad.present||0,rejected:ad.rejected||0});
+    if(ad.added)msg.append('\n',el('span','',ad.target==='liked'?'web.add_next_liked':'web.add_next_playlist',{name:ad.playlist||''}));
+    if(ad.public)msg.append('\n',el('span','','spotify.created_public'));
+    body.appendChild(el('p','lead','web.add_later'));acts.append(back);
+    return;
+  }
+  if(!preview)return;
+  const p=preview.json||{};
+  if(!preview.ok){
+    answerText(box(msg,'err'),preview);
+    const fix={'web.not_connected':['#spotify','web.next_spotify'],'web.no_classification':['#export','web.next_export']}[p.key];
+    if(fix){const a=el('a','btn btn-add',fix[1]);a.href=fix[0];acts.append(a)}
+    return;
+  }
+  const songs=p.songs||[];
+  if(p.target==='show'){
+    put(head,'web.show_count',{count:songs.length});
+    if(songs.length){body.appendChild(songList(songs,true));body.appendChild(el('p','lead','web.show_end'))}
+    else box(msg,'','web.show_empty');
+    acts.append(back);return;
+  }
+  put(head,p.target==='liked'?'web.add_to_liked':'web.add_to_playlist',{name:p.playlist||''});
+  const line=el('p','count-line');line.append(el('span','','web.add_count',{count:p.count}),' · ',el('span','','web.add_present',{count:p.present||0}));
+  body.appendChild(line);
+  if(songs.length)body.appendChild(songList(songs,false));else box(msg,'','web.add_nothing');
+  if(p.count){
+    const b=el('button','btn btn-add','web.add_button',{count:p.count});b.type='button';
+    b.onclick=async()=>{b.disabled=true;addStarted=true;const r=await api('/api/add',{ids:p.ids,target:p.target});if(!r.ok){addStarted=false;b.disabled=false;answerText(box(msg,'err'),r)}await refresh()};
+    acts.append(b);
+  }
+  acts.append(back);
+}
+// ---- screens
+function render(){
+  if(!S)return;
+  renderSteps();renderSpotify();renderExport();
+  if(view==='add'&&(addStarted||preview))renderAdd();
+}
+function route(){
+  const h=location.hash.slice(1);view=SCREENS.includes(h)?h:'start';
+  $$('.screen').forEach(s=>{s.hidden=s.dataset.screen!==view});
+  const step={target:'1',spotify:'1',export:'2',add:'3'}[view]||'';
+  $$('.stp').forEach(a=>a.setAttribute('aria-current',String(a.dataset.step===step)));
+  if(S&&view==='target')initTarget();
+  if(S&&view==='add'){addStarted=addStarted&&S.add.state!=='idle';if(!addStarted)loadPreview();else renderAdd()}
+  window.scrollTo(0,0);
+}
+function go(href){if(href.charAt(0)!=='#'){location.href=href;return}if(location.hash===href)route();else location.hash=href}
+// ---- wiring
+$$('[data-lang-switch] button[data-lang]').forEach(b=>b.addEventListener('click',()=>{setLang(b.dataset.lang,true);render()}));
+$('#target-form').addEventListener('submit',saveTarget);
+$$('input[name=target]').forEach(r=>r.addEventListener('change',togglePlaylist));
+$('#connect').addEventListener('click',connect);
+$('#copy').addEventListener('click',copyRedirect);
+$('#pick').addEventListener('click',()=>$('#file').click());
+$('#file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)upload(f)});
+const drop=$('#drop');
+['dragenter','dragover'].forEach(t=>drop.addEventListener(t,e=>{e.preventDefault();drop.classList.add('over')}));
+['dragleave','drop'].forEach(t=>drop.addEventListener(t,()=>drop.classList.remove('over')));
+drop.addEventListener('drop',e=>{e.preventDefault();const f=e.dataTransfer&&e.dataTransfer.files[0];if(f)upload(f)});
+addEventListener('hashchange',route);
+setLang(chooseLang(),false);
+refresh().then(route);
+})();
+"""
 
 
 def already_added():
@@ -1162,15 +1699,23 @@ def already_added():
     return target, {sid for sid in added if spotify_add.added_to(added, sid, target_id)}
 
 
-def main(argv=None):
+def write_page():
+    """Builds <data>/review.html for the target in use; returns its path, or None without a classification."""
     classification = read_json(data_dir() / "classification.json")
     if classification is None:
-        print(t("page.cli_missing_classification", path=data_dir() / "classification.json"), file=sys.stderr)
-        return 1
+        return None
     target = page_path()
     target.parent.mkdir(parents=True, exist_ok=True)
     save_to, added = already_added()
     write_text_atomic(target, build_page(classification, added, target=save_to))
+    return target
+
+
+def main(argv=None):
+    target = write_page()
+    if target is None:
+        print(t("page.cli_missing_classification", path=data_dir() / "classification.json"), file=sys.stderr)
+        return 1
     print(t("page.cli_written", path=target))
     return 0
 

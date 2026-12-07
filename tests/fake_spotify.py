@@ -19,7 +19,7 @@ CLIENT_ID = "testclientid"
 
 
 class FakeSpotify:
-    def __init__(self, page_max=50):
+    def __init__(self, page_max=50, port=0):
         self.requests = []         # {"method","path","query","body","auth"}
         self.playlists = []        # {"id","name","owner":{"id"}}
         self.items = {}            # playlist id -> list of Spotify ids
@@ -88,7 +88,7 @@ class FakeSpotify:
             def do_DELETE(self):
                 self._handle("DELETE")
 
-        self.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.server = ThreadingHTTPServer(("127.0.0.1", port), Handler)  # port 0: any free one
         self.url = f"http://127.0.0.1:{self.server.server_address[1]}"
         self._thread = threading.Thread(target=self.server.serve_forever, daemon=True)
         self._thread.start()

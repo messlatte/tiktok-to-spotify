@@ -7,7 +7,8 @@
   tiktok-to-spotify setup               choose where songs go (Liked Songs, a playlist, just show), then set up
                                         your own Spotify app, step by step (once)
   tiktok-to-spotify login               log in to Spotify again
-  tiktok-to-spotify status              what's done and what comes next (also: no command at all)
+  tiktok-to-spotify status              what's done and what comes next
+  tiktok-to-spotify                     (no command) the start page in your browser: everything above, step by step
   tiktok-to-spotify check               check Python, Playwright and the browser
   --lang en|de                          language of the messages (default: your system's)
 
@@ -142,7 +143,7 @@ def cmd_run(args):
             if code == 2:
                 print(t("cli.resume_hint", command=COMMAND, path=args.export), file=sys.stderr)
             return code
-    launcher_args = [py, "-m", "tiktok_to_spotify.launcher"]
+    launcher_args = [py, "-m", "tiktok_to_spotify.launcher", "--review"]
     if args.port:
         launcher_args += ["--port", str(args.port)]
     if args.no_browser:
@@ -165,7 +166,7 @@ def cmd_review(args):
 
         with contextlib.redirect_stdout(io.StringIO()):
             review_page.main([])
-    command = [sys.executable, "-m", "tiktok_to_spotify.launcher"]
+    command = [sys.executable, "-m", "tiktok_to_spotify.launcher", "--review"]
     if args.port:
         command += ["--port", str(args.port)]
     if args.stop:
@@ -283,6 +284,14 @@ def show_places(out=print):
     out(t("cli.places_data", path=used_data))
     for path in other_data:
         out(t("cli.places_ignored", path=path))
+
+
+def cmd_start(args):
+    """No command: start the local server in the background (if it isn't running) and open the start page, where
+    the whole setup and run happen in the browser."""
+    from . import launcher
+
+    return launcher.main(["launcher"])
 
 
 def cmd_status(args, out=print):
@@ -433,7 +442,7 @@ def main(argv=None):
     except SystemExit as e:
         return e.code if isinstance(e.code, int) else 2
     handlers = {"run": cmd_run, "review": cmd_review, "add": cmd_add, "setup": cmd_setup, "login": cmd_login,
-                "status": cmd_status, "check": cmd_check, None: cmd_status}
+                "status": cmd_status, "check": cmd_check, None: cmd_start}
     try:
         return handlers[args.command](args)
     except KeyboardInterrupt:

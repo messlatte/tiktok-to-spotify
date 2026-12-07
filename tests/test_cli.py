@@ -57,7 +57,7 @@ class Base(unittest.TestCase):
 
 class StatusTest(Base):
     def test_no_data_explains_the_export(self):
-        self.assertEqual(self.run_cli(), 0)
+        self.assertEqual(self.run_cli("status"), 0)
         self.assertIn("Start with your TikTok data export", self.out)
         self.assertIn("Download your data", self.out)
 

@@ -342,7 +342,7 @@ class CatalogKeysTest(unittest.TestCase):
         embedded = json.loads(blob)
         self.assertEqual(sorted(embedded), ["de", "en"])
         for lang in ("en", "de"):
-            self.assertTrue(all(k.startswith(("page.", "reason.")) for k in embedded[lang]))
+            self.assertTrue(all(k.startswith(("page.", "reason.", "web.review_")) for k in embedded[lang]))  # web.review_: the way back
             self.assertFalse([k for k in embedded[lang] if k.startswith("page.cli_")])
             self.assertEqual(embedded[lang]["page.title"], self.catalogs[lang]["page.title"])
             self.assertIn("reason.exact_match", embedded[lang])

@@ -54,7 +54,7 @@ class LauncherTest(unittest.TestCase):
         state, p = self.start_server(port)
         self.assertEqual(state, "started")
         self.assertIsNone(p.poll())  # own process, not a thread of this test
-        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=5) as r:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/review.html", timeout=5) as r:
             self.assertIn("Review-Test", r.read().decode("utf-8"))
             self.assertTrue(r.headers["Server"].startswith("tiktok-to-spotify"))
         self.assertEqual(launcher.start(port), ("already_running", None))

@@ -1,4 +1,4 @@
-// Review page against the REAL review_server (temp data folder, free port from 18880 on, headless and muted, no network
+// Review page against the REAL review_server (temp data folder, free port from 19160 on, headless and muted, no network
 // besides 127.0.0.1; Spotify embeds are a local stand-in). Pasting a link: what is POSTed, what decisions.json holds,
 // what the page shows after a reload, and that A keeps the pasted song (never silently the old suggestion).
 // Run: node --test tests/node/review_server_flow.test.mjs
@@ -34,7 +34,7 @@ test("a pasted song stays the pasted song: POST, decisions.json, the pill after 
   const env = { ...process.env, TTS_DATA_DIR: data, TTS_QUIET: "1", TTS_LANG: "en" };
   const built = spawnSync(python, ["-m", "tiktok_to_spotify.review_page"], { cwd: root, env, encoding: "utf-8" });
   assert.equal(built.status, 0, built.stderr);
-  let port = 18880;
+  let port = 19160;  // this project's test ports: 19100-19199
   while (!(await portFree(port))) port++;
   const server = spawn(python, ["-m", "tiktok_to_spotify.review_server", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
   const base = `http://127.0.0.1:${port}/`;
@@ -48,7 +48,7 @@ test("a pasted song stays the pasted song: POST, decisions.json, the pill after 
     const page = await ctx.newPage();
     const posts = [];
     page.on("request", (q) => { if (q.method() === "POST") posts.push(JSON.parse(q.postData())); });
-    await page.goto(base + "#recognized/1");
+    await page.goto(base + "review.html#recognized/1");
     await page.waitForFunction(() => document.querySelector("article.card.current")?.dataset.id === "401");
 
     await page.click("article.card.current .actions [data-other]");
@@ -76,7 +76,7 @@ test("a pasted song stays the pasted song: POST, decisions.json, the pill after 
     assert.equal(decisions()["401"].spotify_id, PASTED);
 
     // to go back to the suggestion: undo first, then A
-    await page.goto(base + "#recognized/1");
+    await page.goto(base + "review.html#recognized/1");
     await page.waitForFunction(() => document.querySelector("article.card.current")?.dataset.id === "401");
     await page.click('article.card[data-id="401"] [data-undo-last]');
     await page.waitForFunction(() => !document.querySelector('article.card[data-id="401"] .pill'));
@@ -102,7 +102,7 @@ test("A, S, Z and the decide buttons do nothing until /api/decisions has answere
   const env = { ...process.env, TTS_DATA_DIR: data, TTS_QUIET: "1", TTS_LANG: "en" };
   const built = spawnSync(python, ["-m", "tiktok_to_spotify.review_page"], { cwd: root, env, encoding: "utf-8" });
   assert.equal(built.status, 0, built.stderr);
-  let port = 18950;
+  let port = 19180;
   while (!(await portFree(port))) port++;
   const server = spawn(python, ["-m", "tiktok_to_spotify.review_server", "--port", String(port)], { cwd: root, env, stdio: "ignore" });
   const base = `http://127.0.0.1:${port}/`;
@@ -121,7 +121,7 @@ test("A, S, Z and the decide buttons do nothing until /api/decisions has answere
     const page = await ctx.newPage();
     const posts = [];
     page.on("request", (q) => { if (q.method() === "POST") posts.push(JSON.parse(q.postData())); });
-    await page.goto(base + "#recognized/1", { waitUntil: "domcontentloaded" });
+    await page.goto(base + "review.html#recognized/1", { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.querySelector("article.card.current")?.dataset.id === "401");
     for (const key of ["a", "s", "z"]) await page.keyboard.press(key);
     await page.click("article.card.current button[data-action=add]");

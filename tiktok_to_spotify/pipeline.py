@@ -10,15 +10,19 @@ from pathlib import Path
 
 from .i18n import t
 
+# the text key of each step's name, in the order of steps(); the start page shows them in the page's language
+STEP_KEYS = ("cli.step_export", "cli.step_tiktok", "cli.step_spotify", "cli.step_classify", "cli.step_page")
+
 
 def steps(export, refetch=False, accept_missing=False):
     """[(step name, argv), ...] for one run over the export file (ZIP or JSON)."""
     py = sys.executable
     tiktok_args = [a for a, on in (("--refetch", refetch), ("--accept-missing", accept_missing)) if on]
-    return [
-        (t("cli.step_export"), [py, "-m", "tiktok_to_spotify.export_reader", str(Path(export).resolve())]),
-        (t("cli.step_tiktok"), [py, "-m", "tiktok_to_spotify.tiktok_metadata", *tiktok_args]),
-        (t("cli.step_spotify"), [py, "-m", "tiktok_to_spotify.spotify_pages"]),
-        (t("cli.step_classify"), [py, "-m", "tiktok_to_spotify.classify"]),
-        (t("cli.step_page"), [py, "-m", "tiktok_to_spotify.review_page"]),
+    commands = [
+        [py, "-m", "tiktok_to_spotify.export_reader", str(Path(export).resolve())],
+        [py, "-m", "tiktok_to_spotify.tiktok_metadata", *tiktok_args],
+        [py, "-m", "tiktok_to_spotify.spotify_pages"],
+        [py, "-m", "tiktok_to_spotify.classify"],
+        [py, "-m", "tiktok_to_spotify.review_page"],
     ]
+    return [(t(key), command) for key, command in zip(STEP_KEYS, commands)]

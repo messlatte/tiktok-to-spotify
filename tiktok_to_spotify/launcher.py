@@ -4,7 +4,8 @@ The server keeps running without a window, independent of the terminal that star
 restarts or you run `--stop`. A second start does not start a second server, it only opens the page.
 Log: <data>/review-server.log. The server's pid is kept in <data>/review-server.pid.
 
-Usage: python -m tiktok_to_spotify.launcher [--port 8765] [--no-browser] [--stop]
+Usage: python -m tiktok_to_spotify.launcher [--port 8765] [--no-browser] [--review] [--stop]
+  --review opens the review page; without it the start page opens.
 """
 import os
 import signal
@@ -128,7 +129,7 @@ def main(argv):
     except RuntimeError as e:
         print(t("launcher.error", message=e), file=sys.stderr)
         return 1
-    url = f"http://127.0.0.1:{port}/"
+    url = f"http://127.0.0.1:{port}/" + ("review.html" if "--review" in argv else "")  # else the start page
     print(t("launcher.already_running" if state == "already_running" else "launcher.started", url=url))
     if "--no-browser" not in argv:
         webbrowser.open(url)
