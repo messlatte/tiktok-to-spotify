@@ -71,8 +71,8 @@ open a new terminal.
 
 Your browser opens the start page. From here on you need the terminal only to start the tool again. You can close it:
 the page keeps working, because the tool runs a small local server in the background. It keeps running until you
-sign out or restart your computer and does not start again by itself. To end it sooner, run
-`tiktok-to-spotify review --stop`.
+end it, at the latest until your computer restarts, and does not start again by itself. To end
+it, run `tiktok-to-spotify review --stop`.
 
 To update later, run `pip install --upgrade tiktok-to-spotify`. To remove the tool, run
 `pip uninstall tiktok-to-spotify`.

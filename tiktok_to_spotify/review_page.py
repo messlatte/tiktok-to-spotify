@@ -1380,7 +1380,7 @@ const TOKEN=(document.querySelector('meta[name="tts-token"]')||{}).content||'';
 const CATALOGS=JSON.parse(document.getElementById('i18n').textContent);
 const ICONS=JSON.parse(document.getElementById('icons').textContent);
 const LANGS=['en','de'],SCREENS=['start','target','spotify','export','add'],CLIENT_ID=/^[0-9a-fA-F]{32}$/;
-let lang='en',S=null,view='start',timer=null,preview=null,addStarted=false,addError=null,uploadPct=null,loginUrl=null;
+let lang='en',S=null,view='start',timer=null,preview=null,addStarted=false,addError=null,runError=null,uploadPct=null,loginUrl=null;
 const $=(s,r)=>(r||document).querySelector(s),$$=(s,r)=>Array.from((r||document).querySelectorAll(s));
 function pick(v,c){if(v&&typeof v==='object')return(c===1&&'one' in v)?v.one:(v.other===undefined?'':v.other);return v}
 function tr(key,p){
@@ -1562,10 +1562,12 @@ function renderExport(){
     li.append(num,pt);list.appendChild(li);
   });
   const msg=$('#run-msg'),acts=$('#run-acts');acts.textContent='';
-  const action=(key,body,cls)=>{const b=el('button',cls||'btn btn-skip',key);b.type='button';b.onclick=async()=>{const r=await api('/api/run',body);if(!r.ok)answerText(box(msg,'err'),r);await refresh()};return b};
+  const action=(key,body,cls)=>{const b=el('button',cls||'btn btn-skip',key);b.type='button';b.onclick=async()=>{runError=null;const r=await api('/api/run',body);if(!r.ok)runError=r;await refresh()};return b};
   if(st==='running')box(msg,'','web.run_note');
   else if(st==='stopped'||st==='incomplete'){
-    box(msg,'warn');msg.append(el('b','','web.run_stopped_title'),el('span','','web.run_stopped_text'),'\n',el('span','','web.run_missing_text'));
+    box(msg,'warn');
+    if(run.cut_off)msg.append(el('b','','web.run_cut_title'),el('span','','web.run_cut_text'));
+    else msg.append(el('b','','web.run_stopped_title'),el('span','','web.run_stopped_text'),'\n',el('span','','web.run_missing_text'));
     acts.append(action('web.resume',{},'btn btn-add'),action('web.resume_missing',{accept_missing:true}));
   }else if(st==='failed'){
     box(msg,'err');
@@ -1576,6 +1578,9 @@ function renderExport(){
     box(msg,'ok','web.run_done',{count:run.favorites||0});
     const a=el('a','btn btn-add','web.next_review');a.href='/review.html';acts.append(a);
   }
+  // the answer to a refused click stays until the run starts or the user goes elsewhere (this panel is redrawn
+  // on every refresh)
+  if(st==='running')runError=null;else if(runError)answerText(box(msg,'err'),runError);
 }
 function upload(file){
   const msg=$('#upload-msg'),mb=Math.round(S.upload_max/1048576);hide(msg);
@@ -1646,7 +1651,7 @@ function renderAdd(){
     const b=el('button','btn btn-add','web.add_button',{count:p.count});b.type='button';
     // addError survives the next render (the page redraws this list on every refresh); a changed playlist name
     // loads the list again, so the next yes is for what is shown
-    b.onclick=async()=>{b.disabled=true;addStarted=true;addError=null;const r=await api('/api/add',{ids:p.ids,target:p.target,playlist:p.playlist||null});if(!r.ok){addStarted=false;addError=r;if((r.json||{}).key==='web.list_changed'){await loadPreview();return}renderAdd();return}await refresh()};
+    b.onclick=async()=>{b.disabled=true;addStarted=true;addError=null;const r=await api('/api/add',{ids:p.ids,target:p.target,playlist_key:p.playlist_key||null});if(!r.ok){addStarted=false;addError=r;if((r.json||{}).key==='web.list_changed'){await loadPreview();return}renderAdd();return}await refresh()};
     acts.append(b);
   }
   if(addError)answerText(box(msg,'err'),addError);
@@ -1663,6 +1668,7 @@ function route(){
   $$('.screen').forEach(s=>{s.hidden=s.dataset.screen!==view});
   const step={target:'1',spotify:'1',export:'2',add:'3'}[view]||'';
   $$('.stp').forEach(a=>a.setAttribute('aria-current',String(a.dataset.step===step)));
+  runError=null;
   if(S&&view==='target')initTarget();
   if(S&&view==='add'){addStarted=addStarted&&S.add.state!=='idle';addError=null;if(!addStarted)loadPreview();else renderAdd()}
   window.scrollTo(0,0);

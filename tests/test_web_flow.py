@@ -344,6 +344,34 @@ class UploadTest(Base):
         self.assertIn(b" 409 ", status + b" ")
         self.assertEqual(self.files(), [])
 
+    def test_an_upload_from_a_tab_with_an_old_token_gets_the_reason(self):
+        # after a restart the browser may bring back the old tab: its upload must get "reload the page", not a
+        # broken connection
+        self.token = "x" * len(self.token)
+        early, status = self.answer_before_the_whole_body(b"PK\x03\x04" + b"x" * 100_000, b"x" * (2 * 1024 * 1024),
+                                                          "export.zip")
+        self.assertEqual(early, b"", "answered before the body was read")
+        self.assertIn(b" 403 ", status + b" ")
+        self.assertEqual(self.files(), [])
+
+    def test_an_upload_that_stops_halfway_frees_the_lock_after_the_timeout(self):
+        # a browser closes the connection; another program might keep it open and hold the upload lock for ever
+        handler = self.server.RequestHandlerClass
+        self.assertTrue(handler.timeout and handler.timeout <= 120, handler.timeout)  # None = wait for ever
+        handler.timeout = 1  # the same rule, quicker
+        s = socket.create_connection(("127.0.0.1", self.port), timeout=10)
+        self.addCleanup(s.close)
+        s.sendall((f"POST /api/upload HTTP/1.1\r\nHost: 127.0.0.1:{self.port}\r\nOrigin: {self.url}\r\n"
+                   f"X-TTS-Token: {self.token}\r\nX-TTS-Filename: export.zip\r\n"
+                   f"Content-Type: application/octet-stream\r\nContent-Length: 200000\r\n\r\n").encode("ascii")
+                  + b"PK\x03\x04" + b"x" * 70_000)  # past the first 64 KiB, then silence
+        time.sleep(0.3)
+        self.assertEqual(self.upload(export_zip(), "export.zip")[0], 409)  # the silent one holds the lock
+        time.sleep(1.5)
+        status, answer = self.upload(export_zip(), "export.zip")
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(self.files(), ["upload/tiktok-export.zip"])
+
     def test_two_uploads_at_once_do_not_both_write(self):
         app = self.server.RequestHandlerClass.app
         with app.upload_lock:  # another upload is being written right now
@@ -431,9 +459,46 @@ class RunTest(Base):
         os.utime(self.data / "classification.json", (later, later))
         self.assertEqual(srv.App(self.data).run_state()["state"], "done")
 
+    def test_the_marker_is_on_disk_before_the_page_can_see_the_state(self):
+        # the other way round, a restart right after "stopped" showed found the old marker (seen once in a full run)
+        app, written, real = self.server.RequestHandlerClass.app, [], srv.write_json_atomic
+
+        def spy(path, value):
+            if Path(path).name == srv.RUN_MARKER:
+                written.append((value["state"], value["step"], app.run["state"], app.run["step"]))
+            return real(path, value)
+        (self.data / "upload").mkdir()
+        (self.data / "upload" / "tiktok-export.zip").write_bytes(export_zip())
+        with mock.patch.object(srv, "write_json_atomic", spy), \
+                mock.patch.object(srv.cli, "check_prerequisites", return_value=True), \
+                mock.patch.object(srv.pipeline, "steps", self.fake_steps([0, 2, 0], [])):
+            self.assertEqual(self.post("/api/run", {})[0], 200)
+            self.wait(lambda s: s["run"]["state"] != "running")
+        # (marker state, marker step, what /api/state showed while it was written): each one before memory moves on
+        self.assertEqual(written, [("running", None, "running", None), ("running", 0, "running", None),
+                                   ("running", 1, "running", 0), ("stopped", 1, "running", 1)])
+
     def test_a_run_cut_off_by_the_end_of_the_server_can_be_continued(self):
         self.write(srv.RUN_MARKER, {"state": "running", "step": 1, "code": None})
         self.assertEqual(srv.App(self.data).run_state()["state"], "stopped")
+
+    def test_a_run_cut_off_by_the_end_of_the_server_says_so(self):
+        # not the captcha text ("wait a few hours"): the tool was closed, it can go on at once
+        self.write(srv.RUN_MARKER, {"state": "running", "step": 1, "code": None})
+        self.assertIs(srv.App(self.data).run_state()["cut_off"], True)
+        self.write(srv.RUN_MARKER, {"state": "stopped", "step": 1, "code": 2})
+        self.assertIs(srv.App(self.data).run_state()["cut_off"], False)
+
+    def test_a_newer_export_read_in_the_terminal_is_not_done_yet(self):
+        # the terminal writes no marker; every run rewrites favorites.json first, classification.json last
+        self.write(srv.RUN_MARKER, {"state": "done", "step": 4, "code": 0})
+        self.write("classification.json", [])
+        self.write("favorites.json", [{"music_id": "1"}])
+        later = (self.data / "classification.json").stat().st_mtime + 10
+        os.utime(self.data / "favorites.json", (later, later))
+        self.assertEqual(srv.App(self.data).run_state()["state"], "incomplete")
+        os.utime(self.data / "classification.json", (later + 5, later + 5))  # that run has finished
+        self.assertEqual(srv.App(self.data).run_state()["state"], "done")
 
     def test_run_without_an_upload_is_refused(self):
         status, answer = self.post("/api/run", {})
@@ -506,18 +571,43 @@ class SpotifyFlowTest(Base):
         self.assertEqual((status, preview.get("playlist")), (200, "Mix A"), preview)
         self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": "Mix B"})[0], 200)
         before = len(self.fake.calls())
-        for shown in ("Mix A", None):  # the name the list showed, or none at all
+        for shown in (preview["playlist_key"], None):  # the key the list came with, or none at all
             body = {"ids": preview["ids"], "target": "playlist"}
             if shown:
-                body["playlist"] = shown
+                body["playlist_key"] = shown
             status, answer = self.post("/api/add", body)
             self.assertEqual((status, answer.get("key")), (409, "web.list_changed"), answer)
         self.assertEqual(len(self.fake.calls()), before, "nothing was sent to Spotify")
         status, preview = self.post("/api/add/preview", {})
         self.assertEqual(preview["playlist"], "Mix B")
-        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist", "playlist": "Mix B"})
+        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist",
+                                                "playlist_key": preview["playlist_key"]})
         self.assertEqual(status, 200, answer)
         self.assertEqual(self.wait(lambda s: s["add"]["state"] != "running")["add"]["playlist"], "Mix B")
+
+    def test_add_works_after_the_playlist_was_renamed_in_spotify(self):
+        # the list shows the playlist's real name; the check must not take the rename for a different playlist
+        self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": "Mix A"})[0], 200)
+        self.connect()
+        self.write("classification.json", [
+            {"music_id": "1", "category": "exact", "tiktok": {"title": "One"}, "candidate": {"spotify_id": sid(1)}}])
+        status, preview = self.post("/api/add/preview", {})
+        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist",
+                                                "playlist_key": preview["playlist_key"]})
+        self.assertEqual(status, 200, answer)
+        self.wait(lambda s: s["add"]["state"] != "running")
+        self.fake.playlists[0]["name"] = "Mix A (renamed)"  # the user renames it in the Spotify app
+        self.write("classification.json", [
+            {"music_id": "1", "category": "exact", "tiktok": {"title": "One"}, "candidate": {"spotify_id": sid(1)}},
+            {"music_id": "2", "category": "exact", "tiktok": {"title": "Two"}, "candidate": {"spotify_id": sid(2)}}])
+        status, preview = self.post("/api/add/preview", {})
+        self.assertEqual((status, preview["playlist"], preview["count"]), (200, "Mix A (renamed)", 1), preview)
+        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist",
+                                                "playlist_key": preview["playlist_key"]})
+        self.assertEqual(status, 200, answer)
+        self.assertEqual(self.wait(lambda s: s["add"]["state"] != "running")["add"]["playlist"], "Mix A (renamed)")
+        self.assertEqual(len(self.fake.playlists), 1, "no second playlist was created")
+        self.assertIn(sid(2), self.fake.items[self.fake.playlists[0]["id"]])
 
     def test_add_refuses_bad_ids_and_show(self):
         for body in ({"ids": ["short"], "target": "liked"}, {"ids": [sid(1)], "target": "show"},

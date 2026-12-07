@@ -81,6 +81,8 @@
   "run_note": "Der Lauf geht weiter, auch wenn du diesen Tab schließt.",
   "run_stopped_title": "TikTok antwortet gerade nicht",
   "run_stopped_text": "TikTok hat ein Captcha verlangt oder Seiten ohne Musikdaten geschickt. Die bisher nachgeschlagenen Sounds sind gespeichert. Warte ein paar Stunden und klick dann auf „Lauf fortsetzen“. Er macht dort weiter, wo er aufgehört hat.",
+  "run_cut_title": "Der Lauf wurde unterbrochen",
+  "run_cut_text": "Das Tool wurde beendet, während es lief. Die bisher nachgeschlagenen Sounds sind gespeichert. Klick auf „Lauf fortsetzen“, dann geht es dort weiter, wo es aufgehört hat.",
   "run_missing_text": "Liefert TikTok für mehrere Sounds hintereinander nichts, sind sie oft gelöscht. Findest du sie in der TikTok-App nicht mehr, mach ohne sie weiter.",
   "resume": "Lauf fortsetzen",
   "resume_missing": "Ohne die fehlenden Sounds weitermachen",

@@ -13,7 +13,8 @@
   POST /api/upload          the TikTok export as the raw body (.zip or .json), name in X-TTS-Filename; starts the run
   POST /api/run             {accept_missing?}: runs the steps again on the stored upload (continues where it stopped)
   POST /api/add/preview     what would be added (the songs, the count, the target); for "show" the list with links
-  POST /api/add             {ids, target}: adds exactly these songs (the list the user said yes to) in the background
+  POST /api/add             {ids, target, playlist_key}: adds exactly these songs (the list the user said yes to) in the
+                            background; playlist_key from the preview, so a playlist chosen since is never written
 
 Security: the server listens on 127.0.0.1 only and answers only requests whose Host is 127.0.0.1:<port> or
 localhost:<port> (against DNS rebinding). Every POST also needs an Origin header of this server and the header
@@ -57,6 +58,7 @@ MAX_ADD_BODY = 1_000_000   # POST /api/add carries the ids of the songs (about 2
 UPLOAD_MAX = 100 * 1024 * 1024  # the TikTok export; real ones are a few MB
 UPLOAD_NAME = "tiktok-export"   # <data>/upload/tiktok-export.zip or .json; the sender's file name is never used
 RUN_MARKER = "run-state.json"   # <data>/run-state.json: how the last run from the start page ended, for a restart
+REQUEST_TIMEOUT = 60            # seconds a connection may stay silent (Handler.timeout)
 SPOTIFY_SETTINGS = ("api_url", "accounts_url", "redirect_port", "login_timeout_s")
 _write_lock = threading.Lock()
 
@@ -207,13 +209,18 @@ class App:
             ended = marker.get("state") if isinstance(marker, dict) else None
             newer_result = classification.is_file() and _safe(
                 lambda: classification.stat().st_mtime > marker_path.stat().st_mtime, False)
+            # every run rewrites favorites.json first (in the terminal too, where no marker is written): newer than
+            # classification.json means the last run has not finished
+            unfinished = _safe(lambda: (self.data / "favorites.json").stat().st_mtime
+                               > classification.stat().st_mtime, False)
             if ended in ("running", "stopped", "failed") and not newer_result:
                 # a run that stopped, failed or was cut off when the server ended: it can be continued; an older
                 # classification.json belongs to an earlier export. A run finished later (also in the terminal)
                 # writes a newer classification.json.
                 run.update(state="failed" if ended == "failed" else "stopped", code=marker.get("code"),
                            step=marker.get("step"), message=marker.get("message"))
-            elif classification.is_file():
+                run["cut_off"] = ended == "running"  # the tool ended mid-run, not TikTok: no reason to wait
+            elif classification.is_file() and not unfinished:
                 run["state"] = "done"
             elif run["favorites"] is not None:
                 run["state"] = "incomplete"
@@ -319,17 +326,19 @@ class App:
         threading.Thread(target=self._run, args=(Path(export), accept_missing), name="run", daemon=True).start()
         return True
 
-    def _mark_run(self):
-        """Keeps how the run stands in <data>/run-state.json, so a restarted server still offers to continue it."""
-        _safe(lambda: write_json_atomic(self.data / RUN_MARKER, {k: self.run.get(k) for k in
+    def _set_run(self, **changes):
+        """Changes how the run stands: first in <data>/run-state.json (so a restarted server still offers to continue
+        it), then in memory, so whoever sees a state in /api/state finds the same one on disk."""
+        run = {**self.run, **changes}
+        _safe(lambda: write_json_atomic(self.data / RUN_MARKER, {k: run.get(k) for k in
                                                                  ("state", "step", "code", "message")}))
+        self.run = run
 
     def _run(self, export, accept_missing):
         def finish(state, **extra):
-            self.run = {**self.run, "state": state, **extra}
-            self._mark_run()
+            self._set_run(state=state, **extra)
 
-        self._mark_run()
+        self._set_run()
         try:
             lines = []
             if not cli.check_prerequisites(with_browser=True, out=lines.append):
@@ -339,8 +348,7 @@ class App:
             env = cli._env()
             flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
             for number, (_, command) in enumerate(pipeline.steps(export, accept_missing=accept_missing)):
-                self.run = {**self.run, "step": number}
-                self._mark_run()
+                self._set_run(step=number)
                 with open(log, "ab") as out:  # the steps' output, for the curious; progress never comes from it
                     code = subprocess.run(command, cwd=ROOT, env=env, stdin=subprocess.DEVNULL, stdout=out,
                                           stderr=subprocess.STDOUT, creationflags=flags).returncode
@@ -380,12 +388,16 @@ class App:
         sp = self.client(target)
         if not sp.logged_in() or not sp.has_scopes():
             return error("web.not_connected")
+        # playlist_key: the playlist as the settings name it (step 1, playlist.json), before the dry run below swaps
+        # in its real name from Spotify; /api/add compares it, so a rename in Spotify is still the same playlist
+        key = sp.playlist_name
         summary = {}
         try:
             spotify_add.run(self.data, apply=False, maximum=None, sp=sp, hint=False, summary=summary)
         except spotify_add.SpotifyError as e:
             return 502, {"error": str(e)}
-        return 200, {"target": target, "playlist": sp.playlist_name, "count": summary.get("new", 0),
+        return 200, {"target": target, "playlist": sp.playlist_name, "playlist_key": key,
+                     "count": summary.get("new", 0),
                      "songs": summary.get("songs", []), "ids": summary.get("ids", []),
                      "present": summary.get("present", 0)}
 
@@ -397,24 +409,26 @@ class App:
         if not isinstance(ids, list) or not ids or not all(isinstance(s, str) and SPOTIFY_ID_RE.fullmatch(s)
                                                            for s in ids):
             return error("web.bad_ids")
+        sp = _safe(lambda: self.client(target))
         if target == spotify_add.PLAYLIST:
-            # the yes is for the playlist the list named: if the name changed since (second tab, setup), ask again
-            shown = body.get("playlist")
-            if not isinstance(shown, str) or shown != _safe(lambda: self.client(target).playlist_name):
+            # the yes is for the playlist the list named: if another one was chosen since (second tab, step 1), ask
+            # again. The same client adds below, so the playlist checked here is the one that gets written.
+            shown = body.get("playlist_key")
+            if not isinstance(shown, str) or sp is None or shown != sp.playlist_name:
                 return error("web.list_changed", 409)
         with self.lock:
             if self.add.get("state") == "running":
                 return error("web.busy", 409)
             self.add = {"state": "running", "target": target, "total": len(ids), "done": 0}
-        threading.Thread(target=self._add, args=(set(ids), target), name="add", daemon=True).start()
+        threading.Thread(target=self._add, args=(set(ids), target, sp), name="add", daemon=True).start()
         return 200, {"ok": True}
 
-    def _add(self, ids, target):
+    def _add(self, ids, target, sp=None):
         """Adds exactly the songs the user said yes to, into exactly the target the question named (like
         `add` after its question). Progress: songs Spotify has accepted so far."""
         done = []
         try:
-            sp = self.client(target)
+            sp = sp or self.client(target)
             add_tracks = sp.add_tracks
 
             def counted(playlist_id, tracks, on_success=None):
@@ -507,6 +521,9 @@ def build_handler(data: Path, port: int, token=None, spotify=None):
 
     class Handler(BaseHTTPRequestHandler):
         server_version = SERVER_NAME
+        # seconds a connection may stay silent: a client that stops sending in the middle of an upload must not hold
+        # the upload lock for ever (a browser closes the connection; another program might not)
+        timeout = REQUEST_TIMEOUT
 
         def end_headers(self):
             # PID_HEADER: `--stop` only stops the process that answers on the port and names itself here.
@@ -594,6 +611,10 @@ def build_handler(data: Path, port: int, token=None, spotify=None):
                     self.end_headers()
                     return
                 return self._html(page.read_text(encoding="utf-8"))
+            if path == "/favicon.ico":  # browsers ask on every page; no icon, and no 404 in their console
+                self.send_response(204)
+                self.end_headers()
+                return
             if path == "/api/decisions":
                 return self._json(200, read_json(data / "decisions.json", {}))
             if path == "/api/state":
@@ -606,16 +627,35 @@ def build_handler(data: Path, port: int, token=None, spotify=None):
                 return self._file(data / "cover" / f"{m.group(1)}.jpg", "image/jpeg")
             return self._json(404, {"error": t("server.not_found")})
 
-        def _allowed_post(self):
+        def _allowed_post(self, drain=False):
             """Host (checked before), then Origin, then the token: a foreign page in the browser has neither the
-            right Origin nor the token (it can't read our pages), and a program without Origin is refused too."""
+            right Origin nor the token (it can't read our pages), and a program without Origin is refused too.
+            drain: read an upload's body (at most UPLOAD_MAX) before the 403, so a tab with an old token gets the
+            reason ("reload the page") instead of a broken connection."""
             if self.headers.get("Origin") not in allowed_origins:
-                self._json(403, {"error": t("server.foreign_origin")})
-                return False
-            if not hmac.compare_digest((self.headers.get(TOKEN_HEADER) or "").encode("utf-8"), token.encode("ascii")):
-                self._json(403, {"error": t("web.bad_token")})
-                return False
-            return True
+                answer = {"error": t("server.foreign_origin")}
+            elif not hmac.compare_digest((self.headers.get(TOKEN_HEADER) or "").encode("utf-8"),
+                                         token.encode("ascii")):
+                answer = {"error": t("web.bad_token")}
+            else:
+                return True
+            if drain:
+                self._discard_body(UPLOAD_MAX)
+            self._json(403, answer)
+            return False
+
+        def _discard_body(self, limit):
+            try:
+                left = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                return
+            if left > limit:
+                return
+            while left > 0:
+                chunk = self.rfile.read(min(left, 1 << 20))
+                if not chunk:
+                    return
+                left -= len(chunk)
 
         def _body(self, limit):
             if not (self.headers.get("Content-Type") or "").startswith("application/json"):
@@ -640,7 +680,7 @@ def build_handler(data: Path, port: int, token=None, spotify=None):
                       "/api/run": app.resume, "/api/add/preview": lambda b: app.preview(), "/api/add": app.start_add}
             if path not in routes and path != "/api/upload":
                 return self._json(404, {"error": t("server.not_found")})
-            if not self._allowed_post():
+            if not self._allowed_post(drain=path == "/api/upload"):
                 return
             if path == "/api/upload":
                 return self._json(*app.receive_upload(self))

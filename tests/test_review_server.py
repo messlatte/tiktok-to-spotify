@@ -181,6 +181,8 @@ class ServerTest(unittest.TestCase):
         self.assertEqual(self.get("/anything")[0], 404)
         status, raw, _ = self.get("/anything")
         self.assertEqual(json.loads(raw), {"error": "not found"})
+        # browsers ask for it on every page: no icon, but no error in the console either
+        self.assertEqual(self.get("/favicon.ico")[:2], (204, b""))
 
     def test_get_without_file_gives_empty_object(self):
         with tempfile.TemporaryDirectory() as tmp:
