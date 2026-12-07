@@ -2,7 +2,7 @@
   "tiktok_missing": "Keine Daten von TikTok: Der Abruf zu diesem Sound hat nichts geliefert.",
   "not_fetched": "Keine Daten von TikTok: Die Metadaten sind noch nicht geholt.",
   "no_original_flag": "In den TikTok-Daten fehlt die Angabe, ob es ein offizieller Sound ist oder einer, den ein Nutzer hochgeladen hat.",
-  "upload_no_song": "Von einem TikTok-Nutzer hochgeladen, ohne Songangabe („original sound“). TikTok verknüpft keinen Song mit diesem Sound. Hör rein und entscheide selbst.",
+  "upload_no_song": "Von einem TikTok-Nutzer hochgeladen, ohne Songangabe („original sound“). TikTok verknüpft keinen Song mit diesem Sound, du musst also reinhören.",
   "upload_mapped": "Von einem TikTok-Nutzer hochgeladen, oft ein Edit oder Sped-up. TikTok verknüpft ihn mit diesem Spotify-Song; ob es dieselbe Version ist, kannst nur du hören.",
   "official_no_mapping": "TikTok verknüpft diesen offiziellen Sound mit keinem Spotify-Song. Such ihn selbst auf Spotify.",
   "spotify_data_missing": "Spotify-Daten zum Kandidaten sind nicht ladbar, Titel und Künstler lassen sich nicht vergleichen.",

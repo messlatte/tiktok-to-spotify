@@ -198,7 +198,7 @@ class LikedTest(RunBase):
         self.token()
         self.env_file.write_text("SAVE_TO=likes\n", encoding="utf-8")
         self.assertEqual(self.run_main("--apply"), 1)
-        self.assertIn("SAVE_TO in none.env is “likes”, but it has to be liked, playlist or show", self.err)
+        self.assertIn("Line 1 of none.env sets SAVE_TO to “likes”, but it has to be liked, playlist or show", self.err)
         self.assertEqual(self.fake.requests, [])
 
     def test_german(self):
@@ -208,6 +208,106 @@ class LikedTest(RunBase):
         self.fake.liked = [sid(1)]
         self.assertEqual(self.run_main("--apply"), 0, self.err)
         self.assertIn("Schon in deinen Lieblingssongs: 1. Füge hinzu: 1.", self.out)
+
+    def test_scope_error_names_a_command_that_fixes_it(self):
+        # S2: SAVE_TO=liked, logged in for Liked Songs, then `add --apply --playlist X`
+        self.classification(2)
+        self.token()
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 1)
+        line = next(z for z in self.err.splitlines() if "Log in again with:" in z)
+        argv = line.split(i18n.COMMAND + " ", 1)[1].split()
+        args = cli.build_parser().parse_args(argv)
+        settings = {"api_url": self.fake.url, "accounts_url": self.fake.url, "sleep": self.pauses.append,
+                    "redirect_port": 0, "open_browser": self.browser}
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            self.assertEqual(cli.cmd_login(args, settings=settings), 0)
+        self.assertEqual(self.fake.calls("GET", "/authorize")[-1]["query"]["scope"], PLAYLIST_SCOPES)
+        self.assertEqual(self.run_main("--apply", "--playlist", "Road trip"), 0, self.err)
+        self.assertEqual(self.fake.items[self.fake.playlists[0]["id"]], [sid(1), sid(2)])
+
+    def test_a_400_retries_the_songs_of_the_batch_one_by_one(self):
+        # S7: one invalid id among 41: the batch of 40 gets 400, then each of its songs is sent alone
+        self.classification(41)
+        self.token()
+        self.fake.invalid = {sid(5)}
+        self.assertEqual(self.run_main("--apply"), 0, self.err)
+        sizes = [len(uris(c)) for c in library_calls(self.fake, "PUT", "/me/library")]
+        self.assertEqual(sizes, [40] + [1] * 40 + [1])
+        self.assertEqual(len(self.fake.liked), 40)
+        self.assertNotIn(sid(5), self.fake.liked)
+        self.assertNotIn(sid(5), self.added())
+        self.assertIn(f"“Song 5”: can't be added (Spotify rejects the ID {sid(5)} with 400)", self.out)
+
+    def test_one_song_is_one_song(self):
+        # reader C2: no "1 songs"
+        self.classification(1)
+        self.assertEqual(self.run_main(), 0, self.err)
+        self.assertIn("1 song to add (exact matches", self.out)
+
+    def test_unreadable_contains_answer_stops_and_says_what_to_do(self):
+        # reader C5: a next step
+        self.classification(2)
+        self.token()
+        self.fake.permanent[("GET", "/me/library/contains")] = (200, {}, {"not": "a list"})
+        self.assertEqual(self.run_main("--apply"), 1)
+        self.assertIn("so nothing was added. Try again in a few minutes.", self.err)
+        self.assertEqual(library_calls(self.fake, "PUT"), [])
+
+    def test_unreadable_history_names_both_targets(self):
+        # reader C6: the message is about Liked Songs as much as about a playlist
+        self.classification(1)
+        self.token()
+        (self.data / "added.json").write_text("{broken", encoding="utf-8")
+        self.assertEqual(self.run_main("--apply"), 1)
+        self.assertIn("songs you removed from your Liked Songs or a playlist earlier can be added again", self.err)
+        self.assertEqual(self.fake.requests, [])
+
+
+class EnvSpellingTest(unittest.TestCase):
+    """S1: a SAVE_TO line that is there but not read must never mean liked."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.env_file = Path(tmp.name) / "test.env"
+        patcher = mock.patch.dict(os.environ, {"TTS_ENV_FILE": str(self.env_file)})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        i18n.set_language("en")
+        self.addCleanup(i18n.set_language, None)
+
+    def read(self, text):
+        self.env_file.write_text(text, encoding="utf-8")
+        return sa.read_save_to()
+
+    def test_spaces_around_the_equals_sign(self):
+        self.assertEqual(self.read("SAVE_TO = show\n"), "show")
+
+    def test_export_prefix(self):
+        self.assertEqual(self.read("export SAVE_TO=show\n"), "show")
+
+    def test_byte_order_mark(self):
+        self.assertEqual(self.read("﻿SAVE_TO=show\n"), "show")
+
+    def test_lower_case_key(self):
+        self.assertEqual(self.read("save_to=show\n"), "show")
+
+    def test_empty_value_stops_and_names_the_line(self):
+        with self.assertRaises(sa.SpotifyError) as caught:
+            self.read("# where songs go\nSAVE_TO=\n")
+        self.assertIn("Line 2 of test.env sets SAVE_TO to “”, but it has to be liked, playlist or show", str(caught.exception))
+
+    def test_missing_line_still_means_liked(self):
+        self.assertEqual(self.read("SPOTIFY_CLIENT_ID=abc\n"), "liked")
+
+    def test_client_id_is_read_the_same_way(self):
+        self.env_file.write_text("﻿export spotify_client_id = abc123\n", encoding="utf-8")
+        self.assertEqual(sa.client_id_in_file(self.env_file), "abc123")
+
+    def test_the_setup_replaces_such_a_line_instead_of_adding_a_second(self):
+        self.env_file.write_text("﻿export save_to = show\nKEEP=1\n", encoding="utf-8")
+        setup_wizard.write_env_value(self.env_file, "SAVE_TO", "liked")
+        self.assertEqual(self.env_file.read_text(encoding="utf-8"), "SAVE_TO=liked\nKEEP=1\n")
 
 
 # ---------------------------------------------------------------- add: just show
@@ -233,12 +333,26 @@ class ShowTest(RunBase):
                 self.assertIn(f"  Title 2 · https://open.spotify.com/track/{sid(2)}", self.out)
                 self.assertIn(f"  Title 4 · https://open.spotify.com/track/{sid(44)}", self.out)  # pasted song
                 self.assertNotIn(sid(3), self.out)  # skipped
-                self.assertIn("press the + in Spotify's player on the review page", self.out)
+                self.assertIn("then “Save on Spotify” (⊕) in Spotify's player", self.out)
         self.assertEqual(self.run_main("--login"), 0, self.err)
         self.assertIn("needs no Spotify login", self.out)
         self.assertEqual(self.fake.requests, [])
         self.assertFalse((self.data / "added.json").exists())
         self.assertFalse((self.data / "spotify_token.json").exists())
+
+    def test_a_broken_token_file_does_not_matter(self):
+        # S6: show needs no login, so it never reads the token file
+        self.write_classification()
+        (self.data / "spotify_token.json").write_text("{broken", encoding="utf-8")
+        self.assertEqual(self.run_main(), 0, self.err)
+        self.assertIn(f"https://open.spotify.com/track/{sid(1)}", self.out)
+        self.assertIn("3 songs (exact matches", self.out)
+
+    def test_one_song_is_one_song(self):
+        # reader C2
+        (self.data / "classification.json").write_text(json.dumps([entry("1", "exact", sid(1))]), encoding="utf-8")
+        self.assertEqual(self.run_main(), 0, self.err)
+        self.assertIn("1 song (exact matches", self.out)
 
 
 # ---------------------------------------------------------------- the `add` and `status` commands
@@ -338,7 +452,7 @@ class CliTargetTest(CliBase):
         for save_to, expected, added in (
                 ("liked", "Songs go to: your Liked Songs", "Added to your Liked Songs so far: 1."),
                 ("playlist", "Songs go to: the playlist “TikTok favorites”", "Added to “TikTok favorites” so far: 1."),
-                ("show", "Songs go nowhere: the tool only lists them with links", None)):
+                ("show", "Songs aren't saved anywhere. The tool lists them with links", None)):
             with self.subTest(save_to=save_to):
                 self.env_file.write_text(f"SAVE_TO={save_to}\n", encoding="utf-8")
                 out = []
@@ -348,6 +462,33 @@ class CliTargetTest(CliBase):
                 if added:
                     self.assertIn(added, text)
                 self.assertEqual("add` for your list with links" in text, save_to == "show")
+
+    def test_target_cannot_change_between_question_and_yes(self):
+        # S3: the yes covers the target the question named, even if .env changes meanwhile
+        self.write("spotify_token.json", {"access_token": "ACCESS-TOKEN-SECRET-0", "refresh_token": REFRESH,
+                                          "expires_at": 9e12})  # no scope field: both targets may try
+
+        def meanwhile(prompt):
+            if "Liked Songs?" in prompt:
+                self.env_file.write_text("SAVE_TO=playlist\n", encoding="utf-8")
+        self.assertEqual(self.add(["y"], on_question=meanwhile), 0, self.out)
+        self.assertEqual(sorted(self.fake.liked), [sid(1), sid(2)])
+        self.assertEqual(self.fake.playlists, [])
+
+    def test_review_rebuilds_the_page_for_the_current_target(self):
+        # S9: after a new choice in the setup, `review` must not show the old target's texts
+        (self.data / "review.html").write_text("<p>old page</p>", encoding="utf-8")
+        with mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=0)) as launcher, \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.cmd_review(SimpleNamespace(port=None, stop=False, no_browser=True)), 0)
+        launcher.assert_called_once()
+        page_now = (self.data / "review.html").read_text(encoding="utf-8")
+        self.assertIn("asks before it saves anything to your Liked Songs", page_now)
+        self.env_file.write_text("SAVE_TO=show\n", encoding="utf-8")
+        with mock.patch.object(cli.subprocess, "run", return_value=SimpleNamespace(returncode=0)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(cli.cmd_review(SimpleNamespace(port=None, stop=False, no_browser=True)), 0)
+        self.assertIn("Save on Spotify", (self.data / "review.html").read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------- setup
@@ -380,7 +521,10 @@ class SetupTargetTest(unittest.TestCase):
 
     def test_2_asks_the_playlist_name(self):
         self.assertEqual(self.run_wizard(["2", "Road trip", "y", "", "", HEX]), 0, self.out)
-        self.assertIn("Name of the new playlist (Enter = TikTok favorites): ", self.prompts)
+        self.assertIn("Name of the playlist (Enter = TikTok favorites): ", self.prompts)
+        # S4: typing the name of an existing playlist of your own adds to it, and the setup says so
+        self.assertIn("If one of your playlists already has this name, the songs go into it.", self.out)
+        self.assertIn("or the name of one of your playlists to add to that one", self.out)
         self.assertEqual(sa.env_value(self.env_file, "SAVE_TO"), "playlist")
         self.assertEqual(json.loads((self.data / "playlist.json").read_text(encoding="utf-8")), {"name": "Road trip"})
         self.assertEqual(self.fake.calls("GET", "/authorize")[0]["query"]["scope"], PLAYLIST_SCOPES)
@@ -389,6 +533,15 @@ class SetupTargetTest(unittest.TestCase):
         self.assertEqual(self.run_wizard(["x", "1", "n"]), 1, self.out)
         self.assertIn("Please type 1, 2 or 3.", self.out)
         self.assertFalse(self.env_file.exists())
+        # reader A5: without Premium there is still option 3
+        self.assertIn(f"Run `{i18n.COMMAND} setup` again and choose 3 (just show me).", self.out)
+
+    def test_every_option_asks_before_writing_and_apply_skips_it(self):
+        # reader A2: not only option 1 asks
+        self.assertEqual(self.run_wizard(["3"]), 0, self.out)
+        self.assertIn("With 1 and 2 the tool shows you the list and asks before it saves anything", self.out)
+        self.assertIn("add --apply", self.out)
+        self.assertIn("  3  Just show me.", self.out)
 
     def test_german(self):
         i18n.set_language("de")
@@ -442,14 +595,20 @@ class PageTargetTest(unittest.TestCase):
         self.assertEqual(_embedded(h)["en"]["page.status_will_add"], "Will be added")  # the pill stays
 
     def test_show_texts_in_english_and_german(self):
-        for lang, pill, footer in (("en", "On your list", "save the songs with the + in Spotify's player"),
-                                   ("de", "Auf deiner Liste", "speicher die Songs mit dem + im Spotify-Player")):
+        for lang, pill, button, footer in (
+                ("en", "On your list", "Add to list", "then “Save on Spotify” (⊕) in Spotify's player"),
+                ("de", "Auf deiner Liste", "Auf die Liste", "dann auf „Save on Spotify“ (⊕) im Spotify-Player")):
             with self.subTest(lang=lang):
                 h = page.build_page(_classification(), lang=lang, target="show")
-                self.assertEqual(_embedded(h)[lang]["page.status_will_add"], pill)
+                texts = _embedded(h)[lang]
+                self.assertEqual(texts["page.status_will_add"], pill)
+                self.assertEqual(texts["page.btn_add"], button)  # our button is not Spotify's save
+                self.assertIn(f">{button}</span>", h)
                 self.assertIn(footer, h)
+                self.assertIn("Save on Spotify", texts["page.done_intro"])
         h = page.build_page(_classification(), target="show")
-        self.assertIn(">On your list automatically</small>", h)
+        self.assertIn(">Automatically on your list</small>", h)
+        self.assertIn("opens the song on Spotify, where you save it", h)
 
     def test_playlist_keeps_its_texts(self):
         h = page.build_page(_classification(), added={S["B"]}, target="playlist")

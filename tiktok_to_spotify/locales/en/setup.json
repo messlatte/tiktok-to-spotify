@@ -5,7 +5,7 @@
   "s1_name": "Spotify Premium",
   "s1_text": "This tool talks to Spotify through an app of your own. Spotify only runs such apps (Development Mode) for owners with Spotify Premium.",
   "s1_ask": "Do you have Spotify Premium?",
-  "s1_no": "Then adding songs won't work. The review page works without Spotify: {command} review",
+  "s1_no": "Without Premium the tool can't save anything to Spotify. Run `{command} setup` again and choose 3 (just show me).",
   "existing": "A Client ID is already saved in {path}.",
   "replace": "Set up a new app and replace it?",
   "s2_name": "Open the Spotify developer dashboard",
@@ -28,10 +28,11 @@
   "s5_hint_403": "A 403 usually means the owner of the app has no Premium, or you logged in with a different account than the one that owns the app.",
   "done": "Done. Add your choices with: {command} add",
   "target_title": "Where should matched songs go?",
-  "target_options": "  1  Your Liked Songs (default). The tool shows the list and asks once before it saves.\n  2  A new playlist that the tool creates.\n  3  Nowhere, just show me. You get a list with links and save songs yourself with the + in Spotify's player.\nFor 1 and 2 you need Spotify Premium and your own Spotify app (the next steps, about five minutes). 3 needs neither.",
+  "target_options": "  1  Your Liked Songs (default).\n  2  A playlist. Type a new name and the tool creates it, or the name of one of your playlists to add to that one.\n  3  Just show me. You get a list with links and save songs yourself with “Save on Spotify” (⊕) in Spotify's player.\nWith 1 and 2 the tool shows you the list and asks before it saves anything (`add --apply` skips that question). For 1 and 2 you need your own Spotify app, and the account that owns it needs Spotify Premium (the next steps, about five minutes). 3 needs neither.",
   "target_ask": "Choose 1, 2 or 3 (Enter = 1): ",
   "target_again": "Please type 1, 2 or 3.",
-  "playlist_name_ask": "Name of the new playlist (Enter = {name}): ",
-  "show_done": "Saved in {path}: the tool only shows your songs. There's nothing else to set up.\nNext: {command} <your-export.zip>. On the review page, save the songs you want with the + in Spotify's player. `{command} add` prints the list with links.",
-  "s5_ok_liked": "It works: Spotify answers and accepts your login."
+  "playlist_name_ask": "Name of the playlist (Enter = {name}): ",
+  "show_done": "Your choice is saved in {path}. The tool will only show your songs, so there's nothing else to set up.\nNext: {command} <your-export.zip>. On the review page, click “Play Spotify preview” and then “Save on Spotify” (⊕) in Spotify's player. If you aren't logged in to Spotify in that browser, the button opens the song on Spotify, where you save it. `{command} add` prints the list with links.",
+  "s5_ok_liked": "It works: Spotify answers and accepts your login.",
+  "playlist_name_text": "If one of your playlists already has this name, the songs go into it. Otherwise the tool creates it."
 }

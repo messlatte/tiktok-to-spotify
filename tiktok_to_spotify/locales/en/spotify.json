@@ -36,11 +36,14 @@
   "several_own": "Warning: you have {count} playlists of your own called “{name}” (not collaborative). Using the first one in Spotify's order; the others stay untouched.",
   "created_without_id": "Spotify created the playlist but sent no ID.",
   "so_far": "{message} (added so far: {count})",
-  "added_file_unreadable": "{path} in your data folder can't be read. It lists the songs that were already added, so nothing is added until it's fixed. If you delete it, songs you removed from the playlist earlier can be added again.",
+  "added_file_unreadable": "{path} in your data folder can't be read. It lists the songs that were already added, so nothing is added until it's fixed. If you delete it, songs you removed from your Liked Songs or a playlist earlier can be added again.",
   "classification_missing": "classification.json is missing in your data folder. Run `{command}` with your TikTok export first.",
   "header_apply": "Spotify: adding songs",
   "header_dry": "Spotify: DRY RUN (nothing is written)",
-  "selected": "{count} songs to add (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate}).",
+  "selected": {
+    "one": "1 song to add (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate}).",
+    "other": "{count} songs to add (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate})."
+  },
   "nothing_to_add": "Nothing to add.",
   "created": "Created the playlist “{name}”. Anyone with its link can open it; to make it fully private, choose ⋯ (More options) → “Make private” in Spotify.",
   "created_public": "Spotify also shows it on your profile, although the tool asked it not to. To hide it, choose ⋯ (More options) → “Make private” in Spotify.",
@@ -67,15 +70,15 @@
   "help_apply": "really add (otherwise a dry run)",
   "help_login": "only log in to Spotify",
   "help_max": "add at most N songs (from 1 up)",
-  "help_playlist": "add to this playlist for this run (default name: “{name}”)",
+  "help_playlist": "add to the playlist NAME, for this run only",
   "help_lang": "language of the messages (en or de)",
   "next_step_single": "   (to try a single song first, add --max 1)",
   "next_step_same": "To add them, run the same command again with --apply.",
-  "save_to_invalid": "SAVE_TO in {path} is “{value}”, but it has to be liked, playlist or show. Run `{command} setup` to choose again.",
-  "contains_unexpected": "Spotify's answer to “which of these are in your Liked Songs?” couldn't be read, so nothing was added.",
-  "show_no_login": "The tool only shows your songs (SAVE_TO=show), so it needs no Spotify login. To let the tool save songs instead: {command} setup",
+  "save_to_invalid": "Line {line} of {path} sets SAVE_TO to “{value}”, but it has to be liked, playlist or show. Fix that line or run `{command} setup`.",
+  "contains_unexpected": "Spotify's reply about which songs are already in your Liked Songs couldn't be read, so nothing was added. Try again in a few minutes.",
+  "show_no_login": "The tool only shows your songs (SAVE_TO=show), so it needs no Spotify login. If you want the tool to save the songs, run `{command} setup` and choose 1 or 2.",
   "scope_missing_liked": "Your Spotify login only allows playlists, not your Liked Songs. Log in again with: {command} login",
-  "scope_missing_playlist": "Your Spotify login only allows your Liked Songs, not playlists. Log in again with: {command} login",
+  "scope_missing_playlist": "Your Spotify login only allows your Liked Songs, not playlists. Log in again with: {command} login --playlist",
   "not_logged_in_dry_liked": "Not logged in to Spotify yet, so the dry run can't check what's already in your Liked Songs.",
   "earlier_removed_liked": "  “{title}”: added before, no longer in your Liked Songs (did you remove it?). It won't be added again.",
   "earlier_unchecked_liked": "  “{title}”: added before (Liked Songs not checked in the dry run). It won't be added again.",
@@ -84,6 +87,9 @@
   "summary_liked": "Summary: added {added}, already in your Liked Songs {present}, skipped {skipped}{extra}.",
   "summary_removed_liked": ", added before and removed from your Liked Songs {count}",
   "header_show": "Your songs with links (nothing is written to Spotify)",
-  "selected_show": "{count} songs (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate}).",
-  "show_how": "To save one, open its link, or press the + in Spotify's player on the review page ({command} review)."
+  "selected_show": {
+    "one": "1 song (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate}).",
+    "other": "{count} songs (exact matches and the ones you chose). Left out: {skipped} (not chosen {not_chosen}, unavailable {unavailable}, invalid ID {invalid}, duplicates {duplicate})."
+  },
+  "show_how": "To save a song, open its link, or on the review page ({command} review) click “Play Spotify preview” and then “Save on Spotify” (⊕) in Spotify's player. If you aren't logged in to Spotify in that browser, the button opens the song on Spotify, where you save it."
 }

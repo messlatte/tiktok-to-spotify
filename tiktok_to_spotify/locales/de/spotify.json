@@ -36,11 +36,14 @@
   "several_own": "Warnung: Du hast {count} eigene Playlists „{name}“ (nicht gemeinsam). Ich nehme die erste in der Reihenfolge von Spotify; die anderen bleiben unberührt.",
   "created_without_id": "Spotify hat die Playlist angelegt, aber keine ID geschickt.",
   "so_far": "{message} (bis dahin hinzugefügt: {count})",
-  "added_file_unreadable": "{path} in deinem Datenordner lässt sich nicht lesen. Darin steht, welche Songs schon hinzugefügt wurden, deshalb wird nichts hinzugefügt. Löschst du die Datei, können Songs, die du aus der Playlist entfernt hast, wieder hinzukommen.",
+  "added_file_unreadable": "{path} in deinem Datenordner lässt sich nicht lesen. Darin steht, welche Songs schon hinzugefügt wurden, deshalb wird nichts hinzugefügt. Löschst du die Datei, können Songs, die du aus deinen Lieblingssongs oder einer Playlist entfernt hast, wieder hinzukommen.",
   "classification_missing": "classification.json fehlt in deinem Datenordner. Führe zuerst `{command}` mit deinem TikTok-Export aus.",
   "header_apply": "Spotify: Songs werden hinzugefügt",
   "header_dry": "Spotify: PROBELAUF (es wird nichts geschrieben)",
-  "selected": "{count} Songs zum Hinzufügen (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate}).",
+  "selected": {
+    "one": "1 Song zum Hinzufügen (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate}).",
+    "other": "{count} Songs zum Hinzufügen (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate})."
+  },
   "nothing_to_add": "Nichts hinzuzufügen.",
   "created": "Playlist „{name}“ angelegt. Wer den Link hat, kann sie öffnen; ganz privat wird sie in Spotify über ⋯ (Mehr Optionen) → „Auf privat umstellen“.",
   "created_public": "Spotify zeigt sie außerdem in deinem Profil, obwohl das Tool darum gebeten hat, sie dort nicht zu zeigen. Ausblenden: in Spotify ⋯ (Mehr Optionen) → „Auf privat umstellen“.",
@@ -67,15 +70,15 @@
   "help_apply": "wirklich hinzufügen (sonst Probelauf)",
   "help_login": "nur bei Spotify anmelden",
   "help_max": "höchstens N Songs hinzufügen (ab 1)",
-  "help_playlist": "für diesen Lauf zu dieser Playlist hinzufügen (Standardname: „{name}“)",
+  "help_playlist": "nur für diesen Lauf zur Playlist NAME hinzufügen",
   "help_lang": "Sprache der Meldungen (en oder de)",
   "next_step_single": "   (erst einen einzelnen Song testen: zusätzlich --max 1)",
   "next_step_same": "Zum Hinzufügen denselben Befehl noch einmal mit --apply ausführen.",
-  "save_to_invalid": "In {path} steht SAVE_TO=„{value}“. Erlaubt sind liked, playlist und show. Mit `{command} setup` wählst du neu.",
-  "contains_unexpected": "Spotifys Antwort auf die Frage, welche Songs schon in deinen Lieblingssongs sind, war nicht lesbar. Deshalb wurde nichts hinzugefügt.",
-  "show_no_login": "Das Tool zeigt deine Songs nur an (SAVE_TO=show) und braucht deshalb keine Spotify-Anmeldung. Soll das Tool die Songs selbst speichern: {command} setup",
+  "save_to_invalid": "Zeile {line} in {path} setzt SAVE_TO auf „{value}“. Erlaubt sind nur liked, playlist und show. Korrigier die Zeile oder führ `{command} setup` aus.",
+  "contains_unexpected": "Spotifys Antwort darauf, welche Songs schon in deinen Lieblingssongs sind, war nicht lesbar. Deshalb wurde nichts hinzugefügt. Versuch es in ein paar Minuten noch mal.",
+  "show_no_login": "Das Tool zeigt deine Songs nur an (SAVE_TO=show) und braucht deshalb keine Spotify-Anmeldung. Soll das Tool die Songs selbst speichern, führ `{command} setup` aus und wähl 1 oder 2.",
   "scope_missing_liked": "Deine Spotify-Anmeldung erlaubt nur Playlists, nicht deine Lieblingssongs. Melde dich neu an mit: {command} login",
-  "scope_missing_playlist": "Deine Spotify-Anmeldung erlaubt nur deine Lieblingssongs, keine Playlists. Melde dich neu an mit: {command} login",
+  "scope_missing_playlist": "Deine Spotify-Anmeldung erlaubt nur deine Lieblingssongs, keine Playlists. Melde dich neu an mit: {command} login --playlist",
   "not_logged_in_dry_liked": "Noch nicht bei Spotify angemeldet: Der Probelauf kann nicht prüfen, was schon in deinen Lieblingssongs ist.",
   "earlier_removed_liked": "  „{title}“: früher hinzugefügt, aber nicht mehr in deinen Lieblingssongs (von dir entfernt?). Wird nicht wieder hinzugefügt.",
   "earlier_unchecked_liked": "  „{title}“: früher hinzugefügt (Lieblingssongs im Probelauf nicht geprüft). Wird nicht wieder hinzugefügt.",
@@ -84,6 +87,9 @@
   "summary_liked": "Zusammenfassung: hinzugefügt {added}, schon in deinen Lieblingssongs {present}, übersprungen {skipped}{extra}.",
   "summary_removed_liked": ", früher hinzugefügt und aus deinen Lieblingssongs entfernt {count}",
   "header_show": "Deine Songs mit Links (an Spotify wird nichts geschrieben)",
-  "selected_show": "{count} Songs (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate}).",
-  "show_how": "Zum Speichern öffnest du den Link oder drückst auf der Auswahlseite das + im Spotify-Player ({command} review)."
+  "selected_show": {
+    "one": "1 Song (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate}).",
+    "other": "{count} Songs (exakte Treffer und deine Auswahl). Ausgelassen: {skipped} (nicht gewählt {not_chosen}, nicht ladbar {unavailable}, ungültige ID {invalid}, doppelt {duplicate})."
+  },
+  "show_how": "Zum Speichern öffnest du den Link, oder du klickst auf der Auswahlseite ({command} review) auf „Spotify-Vorschau abspielen“ und dann auf „Save on Spotify“ (⊕) im Spotify-Player. Bist du in diesem Browser nicht bei Spotify angemeldet, öffnet der Knopf den Song auf Spotify, und du speicherst ihn dort."
 }

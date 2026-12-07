@@ -39,7 +39,7 @@ Das Projekt gehört weder zu TikTok noch zu Spotify.
   Dafür brauchst du eine eigene Spotify-Entwickler-App, und Spotify lässt solche Apps nur für Besitzer mit Premium
   laufen. Eine gemeinsame App für alle geht nicht, weil eine App im Development Mode höchstens fünf Nutzer haben
   darf. Die Einrichtung führt dich durch das Anlegen deiner App, das dauert etwa fünf Minuten. Willst du nur eine
-  Liste und speicherst die Songs selbst, brauchst du beides nicht.
+  Liste und speicherst die Songs selbst, brauchst du weder Premium noch eine Entwickler-App.
 - Python 3.9 oder neuer und Node.js 18 oder neuer.
 - Google Chrome oder den Browser, den Playwright installiert (`npx playwright install chromium`).
 
@@ -91,12 +91,15 @@ Entscheidung zurück). Kennst du den richtigen Song, füg seinen Spotify-Link un
 Die Einrichtung fragt zuerst, wohin die passenden Songs sollen:
 
 1. In deine Lieblingssongs (Standard).
-2. In eine neue Playlist, die das Tool anlegt. Den Namen wählst du selbst.
-3. Nur anzeigen. Das Tool schreibt nichts in Spotify. Auf der Auswahlseite speicherst du die Songs, die du willst,
-   mit dem + im Spotify-Player, und `add` gibt dir die Liste mit Links aus.
+2. In eine Playlist. Gib einen neuen Namen ein, dann legt das Tool sie an, oder den Namen einer deiner Playlists,
+   dann kommen die Songs dort hinein.
+3. Nur anzeigen. Das Tool schreibt nichts in Spotify. Klick auf der Auswahlseite auf „Spotify-Vorschau abspielen“
+   und dann auf „Save on Spotify“ (⊕) im Spotify-Player. Bist du in diesem Browser nicht bei Spotify angemeldet,
+   öffnet der Knopf den Song auf Spotify, und du speicherst ihn dort. `add` gibt dir die Liste mit Links aus.
 
 Für 1 und 2 braucht der Besitzer der App Spotify Premium, und du brauchst eine eigene Entwickler-App (höchstens fünf
-Nutzer pro App). Für 3 brauchst du beides nicht, und die Einrichtung ist sofort fertig.
+Nutzer pro App). Für 3 brauchst du weder Premium noch eine Entwickler-App, und die Einrichtung ist sofort fertig.
+Bei 1 und 2 zeigt dir das Tool die Liste und fragt, bevor es etwas speichert. `add --apply` überspringt die Frage.
 
 Bei 1 und 2 folgen fünf Schritte: Premium, das Entwickler-Dashboard, das Anlegen der App mit der genauen
 Redirect-Adresse, das Einfügen der Client-ID (das Tool prüft, ob sie die richtige Form hat) und eine Test-Anmeldung,
@@ -110,13 +113,14 @@ Willst du sie ändern, führ `setup` noch mal aus. Die Test-Anmeldung holt dann 
 ./tiktok-to-spotify add
 ```
 
-Zuerst zeigt dir ein Probelauf, welche Songs hinzukämen. Geschrieben wird erst, wenn du mit Ja antwortest. Songs,
+Zuerst zeigt dir ein Probelauf, welche Songs hinzukämen. Geschrieben wird erst, wenn du mit Ja antwortest
+(`--apply` überspringt die Frage). Songs,
 die schon dort sind, kommen nicht noch einmal hinein. Das gilt auch für Songs, die ein früherer Lauf hinzugefügt hat
 und die du seitdem entfernt hast.
 
-Bei den Lieblingssongs fragt das Tool zuerst, weil es sie nicht in einem Rutsch wieder entfernen kann und sich die
-neuen mit den Songs mischen, die schon in deinen Lieblingssongs sind. Prüf die Liste also, bevor du Ja sagst. Willst
-du die neuen getrennt halten, nimm eine Playlist.
+Bei den Lieblingssongs schau dir die Liste genau an, bevor du Ja sagst. Das Tool kann die Songs dort nicht wieder
+für dich entfernen, und die neuen mischen sich mit denen, die schon drin sind. Willst du sie getrennt halten, nimm
+eine Playlist.
 
 Die Playlist heißt „TikTok Favoriten“, außer du hast beim Einrichten einen anderen Namen gewählt. Mit
 `--playlist "Name"` fügst du für einen Lauf zu einer anderen Playlist hinzu, auch wenn du Lieblingssongs gewählt

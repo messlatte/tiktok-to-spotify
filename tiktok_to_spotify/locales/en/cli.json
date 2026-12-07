@@ -61,7 +61,7 @@
   "help_add": "add your choices to Spotify: shows what would be added and asks before writing",
   "help_apply": "add without asking",
   "help_max": "add at most N songs",
-  "help_playlist": "add to this playlist for this run",
+  "help_playlist": "add to the playlist NAME, for this run only",
   "help_setup": "choose where songs go and set up your own Spotify app, step by step (needed once)",
   "help_login": "log in to Spotify again",
   "help_status": "show what's done and what comes next",
@@ -75,7 +75,8 @@
   },
   "status_target_liked": "Songs go to: your Liked Songs (change it with `{command} setup`).",
   "status_target_playlist": "Songs go to: the playlist “{playlist}” (change it with `{command} setup`).",
-  "status_target_show": "Songs go nowhere: the tool only lists them with links (change it with `{command} setup`).",
+  "status_target_show": "Songs aren't saved anywhere. The tool lists them with links (change it with `{command} setup`).",
   "status_added_liked": "Added to your Liked Songs so far: {count}.",
-  "status_next_show": "Next: `{command} review` to keep deciding, `{command} add` for your list with links."
+  "status_next_show": "Next: `{command} review` to keep deciding, `{command} add` for your list with links.",
+  "help_login_playlist": "ask for the permissions a playlist needs, even if you chose Liked Songs"
 }

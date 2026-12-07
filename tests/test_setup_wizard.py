@@ -136,7 +136,7 @@ class WizardTest(unittest.TestCase):
 
     def test_no_premium_stops_before_anything(self):
         self.assertEqual(self.run_wizard([*PL, "n"]), 1)
-        self.assertIn("review page works without Spotify", self.out)
+        self.assertIn("choose 3 (just show me)", self.out)
         self.assertEqual(self.opened, [])
         self.assertFalse(self.env_file.exists())
         self.assertEqual(self.fake.requests, [])

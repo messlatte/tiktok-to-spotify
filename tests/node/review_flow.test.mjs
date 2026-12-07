@@ -247,12 +247,16 @@ test("a bad, unknown or stale address opens the first undecided sound; #done onl
   try { await hashIs(page, "#done"); } finally { await ctx.close(); }
 });
 
-test("a decision made before the saved ones arrive is kept", async () => {
-  const { ctx, page, store } = await openPage({ delay: 900 });
+test("A before the saved decisions arrive does nothing; afterwards it decides as usual", async () => {
+  const { ctx, page, posts, store } = await openPage({ delay: 900 });
   try {
+    await page.keyboard.press("a");  // ignored: the page does not know yet what was decided before
+    await page.waitForTimeout(300);
+    assert.deepEqual(posts, []);
+    assert.equal(await page.$eval('article.card[data-id="301"] .status', (s) => !!s.querySelector(".pill")), false);
+    await page.waitForTimeout(1000);  // the answer has arrived by now
     await page.keyboard.press("a");
     await page.waitForFunction(() => document.querySelector('article.card[data-id="301"] .pill'));
-    await page.waitForTimeout(1300);  // the old answer (without 301) has arrived by now
     assert.equal(store["301"].action, "add");
     await hashIs(page, "#recognized/2");
     assert.equal(await page.$eval('article.card[data-id="301"] .status', (s) => !!s.querySelector(".pill")), true);

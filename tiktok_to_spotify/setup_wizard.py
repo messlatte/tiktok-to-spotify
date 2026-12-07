@@ -65,11 +65,13 @@ def ask_target(input_fn, output):
         output(t("setup.target_again"))
 
 
-def ask_playlist_name(input_fn):
-    """Name of the new playlist; Enter keeps the stored one (playlist.json) or the default. None at the end of input."""
+def ask_playlist_name(input_fn, output=print):
+    """Name of the playlist; Enter keeps the stored one (playlist.json) or the default. None at the end of input.
+    An own playlist of that name gets the songs (find_playlist looks it up by name), so the setup says so."""
     record = read_json(data_dir() / "playlist.json", {}) or {}
     current = record.get("name") if isinstance(record, dict) and isinstance(record.get("name"), str) else None
     current = current or spotify_add.default_playlist_name()
+    output(t("setup.playlist_name_text"))
     try:
         name = spotify_add._clean(input_fn(t("setup.playlist_name_ask", name=current))).strip()
     except EOFError:
@@ -95,14 +97,15 @@ def write_env_value(path, key, value):
     Written atomically (temp file + replace)."""
     path = Path(path)
     if path.is_file():
-        lines = path.read_text(encoding="utf-8").splitlines()
+        lines = path.read_text(encoding="utf-8-sig").splitlines()
     elif (ROOT / ".env.example").is_file():
-        lines = (ROOT / ".env.example").read_text(encoding="utf-8").splitlines()
+        lines = (ROOT / ".env.example").read_text(encoding="utf-8-sig").splitlines()
     else:
         lines = []
     new_line = f"{key}={value}"
+    pattern = spotify_add.env_line_re(key)  # the line `add` reads, however it is spelled
     for i, line in enumerate(lines):
-        if line.strip().startswith(key + "="):
+        if pattern.fullmatch(line):
             lines[i] = new_line
             break
     else:
@@ -145,7 +148,7 @@ def run(input_fn=input, output=print, open_browser=None, settings=None):
         return 0
     playlist_name = None
     if save_to == spotify_add.PLAYLIST:
-        playlist_name = ask_playlist_name(input_fn)
+        playlist_name = ask_playlist_name(input_fn, output)
         if playlist_name is None:
             return 1
 

@@ -16,6 +16,8 @@ others half done; the exit code of the first failing step is passed on (2 = TikT
 answering, see node/tiktok_metadata.mjs).
 """
 import argparse
+import contextlib
+import io
 import os
 import shutil
 import subprocess
@@ -169,6 +171,13 @@ def cmd_review(args):
     if not (data_dir() / "review.html").exists():
         print(t("cli.no_page_yet", command=COMMAND), file=sys.stderr)
         return 1
+    if not args.stop and (data_dir() / "classification.json").exists():
+        # rebuilt every time: the texts follow where songs go now (SAVE_TO may have changed in the setup), and the
+        # group "already there" follows what `add` has written since. The server reads the file on every request.
+        from . import review_page
+
+        with contextlib.redirect_stdout(io.StringIO()):
+            review_page.main([])
     command = [sys.executable, "-m", "tiktok_to_spotify.launcher"]
     if args.port:
         command += ["--port", str(args.port)]
@@ -238,7 +247,9 @@ def cmd_add(args, input_fn=input, settings=None):
     question = "cli.ask_apply_liked" if summary.get("target") == spotify_add.LIKED else "cli.ask_apply"
     if ask(t(question, count=summary["new"], playlist=summary.get("playlist", "")), default=False,
            input_fn=input_fn):  # the yes covers exactly the songs listed: clicks made meanwhile don't widen it
-        return spotify_add.main(["--apply", *passthrough], only=set(summary.get("ids") or []), **settings)
+        # ... and exactly the target the question named, even if .env changed meanwhile
+        return spotify_add.main(["--apply", *passthrough], only=set(summary.get("ids") or []),
+                                save_to=summary.get("target") or save_to, **settings)
     print(t("cli.add_not_applied", command=COMMAND))
     return 0
 
@@ -249,10 +260,14 @@ def cmd_setup(args, input_fn=input, settings=None):
     return setup_wizard.run(input_fn=input_fn, settings=settings or {})
 
 
-def cmd_login(args):
+def cmd_login(args, settings=None):
+    """`login --playlist` asks for the playlist permissions whatever SAVE_TO says (what `add --playlist` needs)."""
     from . import spotify_add
 
-    return spotify_add.main(["--login"])
+    settings = dict(settings or {})
+    if getattr(args, "playlist", False):
+        settings["save_to"] = spotify_add.PLAYLIST
+    return spotify_add.main(["--login"], **settings)
 
 
 def cmd_status(args, out=print):
@@ -353,7 +368,8 @@ def build_parser():
     a.set_defaults(interactive=None)
 
     sub.add_parser("setup", help=t("cli.help_setup"), description=t("cli.help_setup"))
-    sub.add_parser("login", help=t("cli.help_login"), description=t("cli.help_login"))
+    g = sub.add_parser("login", help=t("cli.help_login"), description=t("cli.help_login"), allow_abbrev=False)
+    g.add_argument("--playlist", action="store_true", help=t("cli.help_login_playlist"))
     sub.add_parser("status", help=t("cli.help_status"), description=t("cli.help_status"))
     sub.add_parser("check", help=t("cli.help_check"), description=t("cli.help_check"))
     return p

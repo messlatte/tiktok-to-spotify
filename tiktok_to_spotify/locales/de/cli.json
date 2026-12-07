@@ -61,7 +61,7 @@
   "help_add": "deine Auswahl zu Spotify hinzufügen: zeigt, was hinzugefügt würde, und fragt vor dem Schreiben",
   "help_apply": "ohne Rückfrage hinzufügen",
   "help_max": "höchstens N Songs hinzufügen",
-  "help_playlist": "für diesen Lauf zu dieser Playlist hinzufügen",
+  "help_playlist": "nur für diesen Lauf zur Playlist NAME hinzufügen",
   "help_setup": "wählen, wohin die Songs kommen, und deine eigene Spotify-App Schritt für Schritt einrichten (einmal nötig)",
   "help_login": "neu bei Spotify anmelden",
   "help_status": "zeigen, was erledigt ist und was als Nächstes kommt",
@@ -75,7 +75,8 @@
   },
   "status_target_liked": "Songs kommen in: deine Lieblingssongs (ändern mit `{command} setup`).",
   "status_target_playlist": "Songs kommen in: die Playlist „{playlist}“ (ändern mit `{command} setup`).",
-  "status_target_show": "Songs kommen nirgendwohin: Das Tool listet sie nur mit Links auf (ändern mit `{command} setup`).",
+  "status_target_show": "Das Tool speichert nichts in Spotify, es zeigt die Songs nur als Liste mit Links (ändern mit `{command} setup`).",
   "status_added_liked": "Bisher zu deinen Lieblingssongs hinzugefügt: {count}.",
-  "status_next_show": "Weiter: `{command} review` zum Weiterentscheiden, `{command} add` für deine Liste mit Links."
+  "status_next_show": "Weiter: `{command} review` zum Weiterentscheiden, `{command} add` für deine Liste mit Links.",
+  "help_login_playlist": "die Rechte für eine Playlist anfordern, auch wenn du Lieblingssongs gewählt hast"
 }

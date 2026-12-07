@@ -48,7 +48,9 @@ TARGET_TEXTS = {
     "liked": ("page.exact_added_title", "page.exact_added_text", "page.exact_in_playlist",
               "page.group_in_playlist_title", "page.group_in_playlist_text", "page.footer_after"),
     "show": ("page.exact_auto_title", "page.status_will_add", "page.status_will_add_pasted", "page.footer_intro",
-             "page.done_intro", "page.footer_after"),
+             "page.done_intro", "page.footer_after",
+             # our own buttons only put a song on the list; they must not read like Spotify's "Save on Spotify"
+             "page.btn_add", "page.btn_paste", "page.btn_add_after_all"),
 }
 _variant = {}  # base key -> key for the current target, only while build_page runs
 
@@ -708,6 +710,7 @@ document.addEventListener('click',async ev=>{
   const lb=t.closest('[data-lang-switch] button[data-lang]');if(lb){setLang(lb.dataset.lang,true);return}
   const s=t.closest('button.spotify-load');if(s){loadSpotify(s.closest('.candidate-slot'),s.dataset.sid,true);return}
   const pl=t.closest('button.tt-play');if(pl){togglePlay(pl.closest('[data-id]'));return}
+  if(!loaded&&t.closest('[data-undo],[data-undo-last],button[data-action]'))return;  // saved decisions not known yet
   if(t.closest('[data-undo]')){
     const id=t.closest('[data-id]').dataset.id;clearTimeout(advanceTimer);
     if(await send(id,'reset')){undoStack=undoStack.filter(x=>x!==id);render()}
@@ -737,6 +740,7 @@ document.addEventListener('keydown',ev=>{
   if(sheetOpen){if(ev.key==='Escape'){openSheet(false);$('#picker').focus()}return}
   const t=ev.target,k=ev.key.length===1?ev.key.toLowerCase():ev.key;
   if(t.closest&&t.closest('input,textarea,select,[contenteditable]')&&!(t.type==='range'&&'asz'.includes(k)&&k.length===1))return;
+  if(!loaded&&k.length===1&&'asz'.includes(k)){ev.preventDefault();return}  // until /api/decisions has answered
   if(k==='z'){ev.preventDefault();undoLast();return}
   if(view!=='queue'||!cur)return;
   if(k==='a'){ev.preventDefault();decide(cur,'add')}

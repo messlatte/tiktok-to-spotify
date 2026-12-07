@@ -5,7 +5,7 @@
   "s1_name": "Spotify Premium",
   "s1_text": "Dieses Tool spricht über eine eigene App mit Spotify. Solche Apps (Development Mode) laufen bei Spotify nur, wenn ihr Besitzer Spotify Premium hat.",
   "s1_ask": "Hast du Spotify Premium?",
-  "s1_no": "Dann klappt das Hinzufügen nicht. Die Auswahlseite geht auch ohne Spotify: {command} review",
+  "s1_no": "Ohne Premium kann das Tool nichts in Spotify speichern. Führ `{command} setup` noch mal aus und wähl 3 (Nur anzeigen).",
   "existing": "In {path} ist schon eine Client-ID gespeichert.",
   "replace": "Eine neue App einrichten und sie ersetzen?",
   "s2_name": "Das Spotify-Entwickler-Dashboard öffnen",
@@ -28,10 +28,11 @@
   "s5_hint_403": "Ein 403 heißt meist: Der Besitzer der App hat kein Premium, oder du hast dich mit einem anderen Konto angemeldet als dem, dem die App gehört.",
   "done": "Fertig. Deine Auswahl fügst du so hinzu: {command} add",
   "target_title": "Wohin sollen die passenden Songs?",
-  "target_options": "  1  In deine Lieblingssongs (Standard). Das Tool zeigt dir die Liste und fragt einmal, bevor es speichert.\n  2  In eine neue Playlist, die das Tool anlegt.\n  3  Nirgendwohin, nur anzeigen. Du bekommst eine Liste mit Links und speicherst Songs selbst mit dem + im Spotify-Player.\nFür 1 und 2 brauchst du Spotify Premium und eine eigene Spotify-App (die nächsten Schritte, etwa fünf Minuten). Für 3 brauchst du beides nicht.",
+  "target_options": "  1  In deine Lieblingssongs (Standard).\n  2  In eine Playlist. Gib einen neuen Namen ein, dann legt das Tool sie an, oder den Namen einer deiner Playlists, dann kommen die Songs dort hinein.\n  3  Nur anzeigen. Du bekommst eine Liste mit Links und speicherst Songs selbst mit „Save on Spotify“ (⊕) im Spotify-Player.\nBei 1 und 2 zeigt dir das Tool die Liste und fragt, bevor es etwas speichert (`add --apply` überspringt die Frage). Für 1 und 2 brauchst du eine eigene Spotify-App, und das Konto, dem sie gehört, braucht Spotify Premium (die nächsten Schritte, etwa fünf Minuten). Für 3 brauchst du beides nicht.",
   "target_ask": "Wähl 1, 2 oder 3 (Enter = 1): ",
   "target_again": "Bitte gib 1, 2 oder 3 ein.",
-  "playlist_name_ask": "Name der neuen Playlist (Enter = {name}): ",
-  "show_done": "In {path} gespeichert: Das Tool zeigt deine Songs nur an. Mehr musst du nicht einrichten.\nWeiter: {command} <dein-export.zip>. Auf der Auswahlseite speicherst du die Songs, die du willst, mit dem + im Spotify-Player. `{command} add` gibt dir die Liste mit Links aus.",
-  "s5_ok_liked": "Es klappt: Spotify antwortet und nimmt deine Anmeldung an."
+  "playlist_name_ask": "Name der Playlist (Enter = {name}): ",
+  "show_done": "Deine Wahl steht jetzt in {path}. Das Tool zeigt deine Songs nur an, mehr musst du nicht einrichten.\nWeiter: {command} <dein-export.zip>. Klick auf der Auswahlseite auf „Spotify-Vorschau abspielen“ und dann auf „Save on Spotify“ (⊕) im Spotify-Player. Bist du in diesem Browser nicht bei Spotify angemeldet, öffnet der Knopf den Song auf Spotify, und du speicherst ihn dort. `{command} add` gibt dir die Liste mit Links aus.",
+  "s5_ok_liked": "Es klappt: Spotify antwortet und nimmt deine Anmeldung an.",
+  "playlist_name_text": "Hat eine deiner Playlists schon diesen Namen, kommen die Songs dort hinein. Sonst legt das Tool sie an."
 }

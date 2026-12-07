@@ -169,16 +169,30 @@ def env_file():
     return Path(os.environ.get("TTS_ENV_FILE") or ROOT / ".env")
 
 
-def env_value(path, key):
-    """The first KEY= line of a .env file (the setup writes and replaces exactly that line)."""
+def env_line_re(key):
+    """A KEY= line the way people write .env files: any case, spaces around "=", an optional "export " prefix. The
+    setup replaces the line this matches, so reading and writing agree."""
+    return re.compile(r"\s*(?:export\s+)?" + re.escape(key) + r"\s*=(.*)", re.IGNORECASE)
+
+
+def env_entry(path, key):
+    """(line number, value) of the first KEY= line of a .env file, or None if there is none. The value is stripped
+    and unquoted; it may be empty. A byte order mark at the start is ignored."""
     path = Path(path)
     if not path.is_file():
         return None
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if line.startswith(key + "="):
-            return line.split("=", 1)[1].strip().strip("\"'") or None
+    pattern = env_line_re(key)
+    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+        m = pattern.fullmatch(line)
+        if m:
+            return number, m.group(1).strip().strip("\"'").strip()
     return None
+
+
+def env_value(path, key):
+    """The value of the first KEY= line, or None if there is none or it is empty."""
+    entry = env_entry(path, key)
+    return (entry[1] or None) if entry else None
 
 
 def client_id_in_file(path):
@@ -186,16 +200,22 @@ def client_id_in_file(path):
 
 
 def read_save_to():
-    """Where the songs go: SAVE_TO in .env (liked, playlist or show); a missing key means liked. Any other value
-    stops `add` with a message, so a typo never sends songs somewhere the user didn't choose."""
-    value = (env_value(env_file(), "SAVE_TO") or LIKED).strip().lower()
+    """Where the songs go: SAVE_TO in .env (liked, playlist or show). Only a missing line means liked: a line that is
+    there but empty or unknown stops with a message naming the line, so a typo never sends songs somewhere the user
+    didn't choose."""
+    entry = env_entry(env_file(), "SAVE_TO")
+    if entry is None:
+        return LIKED
+    value = entry[1].lower()
     if value not in TARGETS:
-        raise SpotifyError(t("spotify.save_to_invalid", value=_clean(value)[:40], path=env_file().name))
+        raise SpotifyError(t("spotify.save_to_invalid", line=entry[0], value=_clean(entry[1])[:40],
+                             path=env_file().name, command=COMMAND))
     return value
 
 
 def save_to_or_default():
-    """read_save_to for the review page and `status`, which only show texts: an invalid value counts as liked."""
+    """read_save_to for the review page, which only shows texts: there an invalid value counts as liked (`add` and
+    `status` show the error instead)."""
     try:
         return read_save_to()
     except SpotifyError:
@@ -321,7 +341,8 @@ class Spotify:
             if isinstance(stored_name, str) and stored_name.strip():
                 self.playlist_name = stored_name
         self.new_is_public = False
-        self.token = read_json(self.token_file)
+        # "show" needs no login: its token file is never read (a broken one must not stop the list)
+        self.token = None if self.save_to == SHOW else read_json(self.token_file)
 
     # -- helpers
     def logged_in(self):
@@ -566,8 +587,8 @@ class Spotify:
         """One /me/library request with Spotify URIs (PUT /me/library saves, GET /me/library/contains checks; at most
         LIBRARY_BATCH). The API reference (save-library-items, check-library-contains) documents `uris` as a
         comma-separated query parameter, which is what this sends; the code sample in Spotify's February 2026
-        migration guide sends it as a JSON body instead. Not yet tried against the real API (2026-12-07): if Spotify
-        wants the body, change only this function."""
+        migration guide sends it as a JSON body instead. Checked against the real API on 2026-12-07 (PUT, contains,
+        DELETE with uris as a query parameter)."""
         return self.request(method, path, {"uris": ",".join(f"spotify:track:{s}" for s in ids)})
 
     def liked_ids(self, ids):
