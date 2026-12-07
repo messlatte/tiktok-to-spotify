@@ -135,7 +135,7 @@ class ServerTest(unittest.TestCase):
     def test_missing_origin_or_token_gives_403(self):
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, origin=None)[0], 403)
         self.assertEqual(self.post({"music_id": "1", "action": "skip"}, token=None)[0], 403)
-        self.assertEqual(self.post({"music_id": "1", "action": "skip"}, token="x" + self.token[1:])[0], 403)
+        self.assertEqual(self.post({"music_id": "1", "action": "skip"}, token=("y" if self.token[0] == "x" else "x") + self.token[1:])[0], 403)
 
     def request(self, method, path, host, data=None):
         headers = {"Host": host}
