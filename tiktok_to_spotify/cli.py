@@ -61,16 +61,17 @@ def ask(question, default=False, input_fn=input):
 
 def browser_version():
     """Starts the browser `run` would use for a moment. Returns its version, or raises tiktok_metadata.BrowserMissing."""
-    from playwright.sync_api import sync_playwright
-
     from . import tiktok_metadata
 
-    with sync_playwright() as p:
+    p = tiktok_metadata.start_playwright()
+    try:
         browser = tiktok_metadata.launch_browser(p)
         try:
             return browser.version
         finally:
             browser.close()
+    finally:
+        p.stop()
 
 
 def check_prerequisites(with_browser=False, out=print):

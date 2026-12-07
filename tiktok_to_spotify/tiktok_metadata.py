@@ -220,6 +220,20 @@ def install_command():
     return f"{python} -m playwright install chromium"
 
 
+def start_playwright():
+    """Starts Playwright (call .stop() on the result). When its own driver does not start (a broken install, or a virus
+    scanner that blocks it), raises BrowserMissing with the command that reinstalls Playwright instead of a traceback."""
+    from playwright.sync_api import sync_playwright
+
+    try:
+        return sync_playwright().start()
+    except Exception as e:
+        python = f'"{sys.executable}"' if " " in sys.executable else sys.executable
+        reason = (str(e).strip().splitlines() or [type(e).__name__])[0][:200]
+        raise BrowserMissing(t("browser.driver", install=f"{python} -m pip install --force-reinstall playwright",
+                               error=reason)) from e
+
+
 def launch_browser(playwright, headless=True, extra_args=()):
     """A plain headless browser: muted, fresh profile, no login, no stealth. Raises BrowserMissing when none starts.
     Each try is limited to LAUNCH_TIMEOUT_MS (Playwright's own launch timeout)."""
@@ -403,12 +417,15 @@ def main(argv=None):
         return 0
 
     try:
-        from playwright.sync_api import sync_playwright
+        p = start_playwright()
     except ImportError:
         print(t("cli.check_playwright_missing"), file=sys.stderr)
         return 1
+    except BrowserMissing as e:
+        print(e, file=sys.stderr)
+        return 1
     max_failures = math.inf if args.accept_missing else 3
-    with sync_playwright() as p:
+    try:
         try:
             browser = launch_browser(p)
         except BrowserMissing as e:
@@ -430,6 +447,8 @@ def main(argv=None):
             )
         finally:
             browser.close()
+    finally:
+        p.stop()
     log(t("metadata.log_done", fetched=result.fetched, failed=result.failed, controls=result.controls))
     if result.exit_code:
         print(stop_message(result, 3), file=sys.stderr)

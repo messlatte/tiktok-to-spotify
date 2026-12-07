@@ -1,3 +1,4 @@
 {
-  "missing": "Kein Browser gefunden. Installiere Google Chrome oder Microsoft Edge oder führe `{install}` aus."
+  "missing": "Kein Browser gefunden. Installiere Google Chrome oder Microsoft Edge oder führe `{install}` aus.",
+  "driver": "Playwright ist nicht gestartet ({error}). Installiere es neu mit `{install}`. Hat dein Virenscanner es blockiert, gib es dort frei."
 }

@@ -416,6 +416,55 @@ class BrowserOrderTest(LogicBase):
         self.assertEqual([c for c, _, _ in pw.tried], ["chrome", "msedge", None])
 
 
+class BrokenDriver:
+    """sync_playwright() whose driver does not start, as when a virus scanner blocks it."""
+
+    def start(self):
+        raise RuntimeError("spawn EPERM: driver blocked")
+
+    __enter__ = start
+
+    def __exit__(self, *args):
+        return False
+
+
+class DriverStartTest(LogicBase):
+    """Playwright's own driver does not start: one message with the command that reinstalls Playwright, no traceback."""
+
+    def setUp(self):
+        super().setUp()
+        patcher = mock.patch("playwright.sync_api.sync_playwright", return_value=BrokenDriver())
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_the_message_names_the_reinstall_command_and_the_cause(self):
+        with self.assertRaises(tm.BrowserMissing) as cm:
+            tm.start_playwright()
+        self.assertIn(f"{sys.executable} -m pip install --force-reinstall playwright", str(cm.exception))
+        self.assertIn("spawn EPERM", str(cm.exception))
+        i18n.set_language("de")
+        with self.assertRaises(tm.BrowserMissing) as cm:
+            tm.start_playwright()
+        self.assertIn("Playwright ist nicht gestartet", str(cm.exception))
+
+    def test_a_run_stops_with_exit_1_and_the_message(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "favorites.json").write_text(json.dumps([{"music_id": "111", "link": "x", "date": "d"}]), encoding="utf-8")
+            err = []
+            with mock.patch.dict(os.environ, TTS_DATA_DIR=tmp), \
+                    mock.patch.object(sys, "stderr", mock.Mock(write=err.append, flush=lambda: None)):
+                code = tm.main([])
+        self.assertEqual(code, 1)
+        self.assertIn("--force-reinstall playwright", "".join(err))
+
+    def test_check_names_it_instead_of_a_traceback(self):
+        from tiktok_to_spotify import cli
+
+        out = []
+        self.assertFalse(cli.check_prerequisites(with_browser=True, out=out.append))
+        self.assertIn("--force-reinstall playwright", out[-1])
+
+
 # ---------- End to end against a local test server (no TikTok) ----------
 class FakeTikTok:
     """/<mode>/music/x-<id> is the TikTok page, /api/music/detail/ its answer. Modes: ok, captcha, empty, mixed (ids
