@@ -609,6 +609,29 @@ class SpotifyFlowTest(Base):
         self.assertEqual(len(self.fake.playlists), 1, "no second playlist was created")
         self.assertIn(sid(2), self.fake.items[self.fake.playlists[0]["id"]])
 
+    def test_add_refuses_when_step_1_was_changed_and_changed_back_after_the_list(self):
+        # the same name again is not the same playlist: a new name in step 1 drops the stored id, so "Mix A" now
+        # means a new playlist of that name, not the renamed one the list named
+        self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": "Mix A"})[0], 200)
+        self.connect()
+        self.write("classification.json", [
+            {"music_id": "1", "category": "exact", "tiktok": {"title": "One"}, "candidate": {"spotify_id": sid(1)}}])
+        status, preview = self.post("/api/add/preview", {})
+        self.post("/api/add", {"ids": preview["ids"], "target": "playlist", "playlist_key": preview["playlist_key"]})
+        self.wait(lambda s: s["add"]["state"] != "running")
+        self.fake.playlists[0]["name"] = "Mix A (renamed)"
+        self.write("classification.json", [
+            {"music_id": "1", "category": "exact", "tiktok": {"title": "One"}, "candidate": {"spotify_id": sid(1)}},
+            {"music_id": "2", "category": "exact", "tiktok": {"title": "Two"}, "candidate": {"spotify_id": sid(2)}}])
+        status, preview = self.post("/api/add/preview", {})
+        self.assertEqual(preview["playlist"], "Mix A (renamed)")
+        for name in ("Mix B", "Mix A"):  # a second tab, before the click
+            self.assertEqual(self.post("/api/target", {"save_to": "playlist", "playlist_name": name})[0], 200)
+        status, answer = self.post("/api/add", {"ids": preview["ids"], "target": "playlist",
+                                                "playlist_key": preview["playlist_key"]})
+        self.assertEqual((status, answer.get("key")), (409, "web.list_changed"), answer)
+        self.assertEqual(len(self.fake.playlists), 1, "no new playlist was created")
+
     def test_add_refuses_bad_ids_and_show(self):
         for body in ({"ids": ["short"], "target": "liked"}, {"ids": [sid(1)], "target": "show"},
                      {"ids": sid(1), "target": "liked"}, {"target": "liked"}):

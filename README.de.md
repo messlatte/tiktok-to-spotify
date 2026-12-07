@@ -71,12 +71,12 @@ tiktok-to-spotify
 
 Kennt dein Terminal den Befehl noch nicht, nimm `py -m tiktok_to_spotify` (Windows) oder
 `python3 -m tiktok_to_spotify` (Mac und Linux). Hast du mit pipx installiert, führ stattdessen `pipx ensurepath`
-aus und öffne ein neues Terminal.
+aus, öffne ein neues Terminal und gib dort `tiktok-to-spotify` ein.
 
 Dein Browser öffnet die Startseite. Ab hier brauchst du das Terminal nur, um das Tool wieder zu starten. Du kannst es
 schließen: Die Seite läuft weiter, weil das Tool im Hintergrund einen kleinen Server auf deinem Rechner betreibt. Er
-läuft, bis du ihn beendest, spätestens bis zum nächsten Neustart des Rechners, und startet nicht von selbst wieder.
-Beenden kannst du ihn mit `tiktok-to-spotify review --stop`.
+läuft, bis du ihn beendest oder den Rechner neu startest, und startet nicht von selbst wieder. Beenden kannst du ihn
+mit `tiktok-to-spotify review --stop`.
 
 Später aktualisierst du mit `pip install --upgrade tiktok-to-spotify` und entfernst das Tool mit
 `pip uninstall tiktok-to-spotify`.

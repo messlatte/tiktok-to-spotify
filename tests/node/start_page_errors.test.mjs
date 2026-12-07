@@ -1,6 +1,6 @@
 // Start page against the REAL review_server (temp folders, free port from 19170 on, headless and muted, no network
 // besides 127.0.0.1). The page asks /api/state every few seconds and redraws; an answer to a click must still be on
-// screen after that redraw. Run: node --test tests/node/start_page_errors.test.mjs
+// screen after that redraw, and a stopped run must say why it stopped. Run: node --test tests/node/start_page_errors.test.mjs
 import test from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -19,12 +19,12 @@ const portFree = (p) => new Promise((res) => {
   const s = net.createServer(); s.once("error", () => res(false)); s.listen(p, "127.0.0.1", () => s.close(() => res(true)));
 });
 
-test("continuing a run without an uploaded export says why, and the answer outlasts the next redraw", async () => {
+// files: {name: JSON value} for the data folder. Calls fn(page) on the start page's #export screen.
+async function onExportScreen(files, fn) {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "tts-start-"));
   const data = path.join(tmp, "data"), state = path.join(tmp, "state");
   fs.mkdirSync(data); fs.mkdirSync(state);
-  // a run started in the terminal that stopped early: favorites.json, no classification.json, nothing uploaded
-  fs.writeFileSync(path.join(data, "favorites.json"), JSON.stringify([{ music_id: "501" }, { music_id: "502" }]));
+  for (const [name, value] of Object.entries(files)) fs.writeFileSync(path.join(data, name), JSON.stringify(value));
   const env = { ...process.env, TTS_DATA_DIR: data, TTS_STATE_DIR: state, TTS_ENV_FILE: path.join(state, "settings.txt"),
     TTS_QUIET: "1", TTS_LANG: "en" };
   let port = 19170;  // this project's test ports: 19100-19199
@@ -38,9 +38,22 @@ test("continuing a run without an uploaded export says why, and the answer outla
     await ctx.route("**/*", (r) => (r.request().url().startsWith(base) ? r.continue() : r.abort()));
     const page = await ctx.newPage();
     await page.goto(base + "#export");
+    await fn(page);
+    await ctx.close();
+  } finally {
+    await browser.close();
+    server.kill();
+    fs.rmSync(tmp, { recursive: true, force: true });  // the test's own temp folder
+  }
+}
+
+// a run started in the terminal that stopped early: favorites.json, no classification.json, nothing uploaded
+const FAVORITES = [{ music_id: "501" }, { music_id: "502" }];
+
+test("continuing a run without an uploaded export says why, and the answer outlasts the next redraw", async () => {
+  await onExportScreen({ "favorites.json": FAVORITES }, async (page) => {
     const resume = page.locator("#run-acts button", { hasText: t("web.resume", {}, "en") });
     await resume.waitFor();
-
     const runAnswers = [];
     let stateCalls = 0;
     page.on("response", (r) => {
@@ -57,10 +70,16 @@ test("continuing a run without an uploaded export says why, and the answer outla
     assert.ok((await msg.innerText()).includes(t("web.no_upload", {}, "en")), await msg.innerText());
     // the buttons are still there to try again after uploading
     assert.ok(await resume.isVisible());
-    await ctx.close();
-  } finally {
-    await browser.close();
-    server.kill();
-    fs.rmSync(tmp, { recursive: true, force: true });  // the test's own temp folder
-  }
+  });
+});
+
+test("a run the tool's end cut off says so, not that TikTok asked for a captcha", async () => {
+  const marker = { state: "running", step: 1, code: null, message: null };  // the server ended in the middle of step 1
+  await onExportScreen({ "favorites.json": FAVORITES, "run-state.json": marker }, async (page) => {
+    await page.locator("#run-acts button", { hasText: t("web.resume", {}, "en") }).waitFor();
+    const text = await page.locator("#run-msg").innerText();
+    assert.ok(text.includes(t("web.run_cut_title", {}, "en")), text);
+    assert.ok(text.includes(t("web.run_cut_text", {}, "en")), text);
+    assert.ok(!text.includes(t("web.run_stopped_title", {}, "en")), text);
+  });
 });

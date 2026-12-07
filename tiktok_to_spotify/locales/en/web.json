@@ -82,7 +82,7 @@
   "run_stopped_title": "TikTok stopped answering",
   "run_stopped_text": "TikTok asked for a captcha or sent pages without music data. The sounds looked up so far are saved. Wait a few hours, then click “Continue the run”. It carries on where it stopped.",
   "run_cut_title": "The run was interrupted",
-  "run_cut_text": "The tool was closed while it was running. The sounds looked up so far are saved. Click “Continue the run” and it carries on where it stopped.",
+  "run_cut_text": "The tool stopped in the middle of the run, for example because your computer restarted. The sounds looked up so far are saved. Click “Continue the run” and it carries on where it stopped.",
   "run_missing_text": "If TikTok returns nothing for several sounds in a row, they are often deleted. If you can't find them in the TikTok app any more, continue without them.",
   "resume": "Continue the run",
   "resume_missing": "Continue without the missing sounds",

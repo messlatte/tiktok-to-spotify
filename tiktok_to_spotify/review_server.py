@@ -126,6 +126,13 @@ def _safe(fn, default=None):
         return default
 
 
+def _playlist_key(sp):
+    """The playlist as this client will pick it, without asking Spotify: the stored id (none before the first add,
+    and none after a new name in step 1) and the name from step 1. The preview hands it out, /api/add compares it:
+    a rename in Spotify keeps the key, another choice in step 1 (also one changed and changed back) does not."""
+    return f"{sp.stored_playlist_id() or ''}|{sp.playlist_name}"
+
+
 class App:
     """What the start page drives: the settings, the Spotify login, the run over the export and the add. Each of the
     three background jobs runs at most once at a time. spotify: Spotify(...) parameters for tests (api_url,
@@ -388,9 +395,7 @@ class App:
         sp = self.client(target)
         if not sp.logged_in() or not sp.has_scopes():
             return error("web.not_connected")
-        # playlist_key: the playlist as the settings name it (step 1, playlist.json), before the dry run below swaps
-        # in its real name from Spotify; /api/add compares it, so a rename in Spotify is still the same playlist
-        key = sp.playlist_name
+        key = _playlist_key(sp)  # before the dry run below swaps in the playlist's real name from Spotify
         summary = {}
         try:
             spotify_add.run(self.data, apply=False, maximum=None, sp=sp, hint=False, summary=summary)
@@ -414,7 +419,7 @@ class App:
             # the yes is for the playlist the list named: if another one was chosen since (second tab, step 1), ask
             # again. The same client adds below, so the playlist checked here is the one that gets written.
             shown = body.get("playlist_key")
-            if not isinstance(shown, str) or sp is None or shown != sp.playlist_name:
+            if not isinstance(shown, str) or sp is None or shown != _playlist_key(sp):
                 return error("web.list_changed", 409)
         with self.lock:
             if self.add.get("state") == "running":
