@@ -70,7 +70,8 @@ tiktok-to-spotify
 ```
 
 Kennt dein Terminal den Befehl noch nicht, nimm `py -m tiktok_to_spotify` (Windows) oder
-`python3 -m tiktok_to_spotify` (Mac und Linux).
+`python3 -m tiktok_to_spotify` (Mac und Linux). Hast du mit pipx installiert, führ stattdessen `pipx ensurepath`
+aus und öffne ein neues Terminal.
 
 Dein Browser öffnet die Startseite. Ab hier brauchst du das Terminal nur, um das Tool wieder zu starten. Du kannst es
 schließen: Die Seite läuft weiter, weil das Tool im Hintergrund einen kleinen Server auf deinem Rechner betreibt. Er
@@ -88,9 +89,8 @@ Hast du das Projekt als ZIP-Datei von GitHub geladen und entpackt, kannst du sta
 TikTok-Seiten im Browser öffnet: Gib dafür im Terminal `pip install playwright` ein (am Mac
 `python3 -m pip install playwright`). Die Seite sagt dir, wenn es fehlt.
 
-Weil das Skripte aus dem Internet sind, fragt dein System beim ersten Mal nach. Unter Windows fragt vielleicht ein
-Fenster „Datei öffnen - Sicherheitswarnung“, ob du die Datei ausführen willst, weil sie aus dem Internet kommt und
-nicht signiert ist. Klick auf „Ausführen“. Am Mac öffnest du nach dem ersten Versuch Systemeinstellungen →
+Beim ersten Start fragt dein System nach, weil die Dateien aus dem Internet kommen und nicht signiert sind. Unter
+Windows erscheint vielleicht das Fenster „Datei öffnen - Sicherheitswarnung“. Klick dort auf „Ausführen“. Am Mac öffnest du nach dem ersten Versuch Systemeinstellungen →
 Datenschutz & Sicherheit und klickst auf „Dennoch öffnen“. Lässt Windows die Datei gar nicht laufen (das macht die
 intelligente App-Steuerung), nimm das Terminal.
 
@@ -150,13 +150,13 @@ sie trotzdem in deinem Profil, sagt dir das Tool Bescheid.
 ## Ist das sicher?
 
 - Das Tool selbst ist Python-Code, den jeder lesen kann, und `Start.cmd` und `Start.command` sind je vier Zeilen
-  Text. pip installiert außerdem Playwright, Microsofts offenen Baustein zum Steuern von Browsern, mit dem das Tool
-  die TikTok-Seiten öffnet.
+  Text. pip installiert außerdem Playwright, freie Software von Microsoft, mit der das Tool die TikTok-Seiten im
+  Browser öffnet.
 - Das Tool läuft nur auf deinem Rechner. Die Seite liegt unter `http://127.0.0.1:8765`, einer Adresse, die nur dein
   eigener Rechner erreicht. Bei jedem Start des Servers entsteht ein neuer Geheimwert, den die Seite bei jeder
   Änderung mitschicken muss. Eine andere Website, die du offen hast, kann deshalb nichts ändern.
-- Dein Spotify-Passwort sieht es nie. Du meldest dich auf Spotifys eigener Seite an (das Tool braucht dafür kein
-  Passwort und keinen geheimen Schlüssel), und Spotify gibt dem Tool nur Zugriff auf deine Lieblingssongs oder deine
+- Dein Spotify-Passwort sieht es nie. Du meldest dich auf Spotifys eigener Seite an (einen geheimen Schlüssel braucht das
+  Tool dafür nicht), und Spotify gibt dem Tool nur Zugriff auf deine Lieblingssongs oder deine
   Playlists.
 - Es spricht nur mit TikTok und Spotify (siehe unten), und der Code ist offen. Du kannst also nachlesen, was es tut.
 

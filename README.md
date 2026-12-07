@@ -66,7 +66,8 @@ tiktok-to-spotify
 ```
 
 If your terminal doesn't know that command yet, use `py -m tiktok_to_spotify` (Windows) or
-`python3 -m tiktok_to_spotify` (Mac and Linux).
+`python3 -m tiktok_to_spotify` (Mac and Linux). If you installed with pipx, run `pipx ensurepath` instead and
+open a new terminal.
 
 Your browser opens the start page. From here on you need the terminal only to start the tool again. You can close it:
 the page keeps working, because the tool runs a small local server in the background. It keeps running until you
@@ -84,9 +85,8 @@ and read. You still need Python, and once Playwright, the part the tool uses to 
 `pip install playwright` in a terminal (on a Mac `python3 -m pip install playwright`). The page tells you if it is
 missing.
 
-Because they are scripts from the internet, your system may ask the first time. On Windows, an "Open File - Security
-Warning" window may ask whether to run the file, because it comes from the internet and isn't signed. Click "Run". On
-a Mac, open System Settings → Privacy & Security after the first try and click "Open Anyway". If Windows refuses to
+The first time, your system may ask before running them, because they come from the internet and aren't signed. On
+Windows, an "Open File - Security Warning" window may appear. Click "Run". On a Mac, open System Settings → Privacy & Security after the first try and click "Open Anyway". If Windows refuses to
 run the file at all (Smart App Control does that), use the terminal instead.
 
 ## Use
@@ -140,12 +140,12 @@ private playlist, though: anyone with the link can open it. To change that, open
 ## Is it safe?
 
 - The tool itself is Python code that anyone can read, and `Start.cmd` and `Start.command` are four lines of text
-  each. pip also installs Playwright, Microsoft's open-source browser automation, which the tool uses to open TikTok
-  pages.
+  each. pip also installs Playwright, free software from Microsoft that the tool uses to open TikTok pages in a
+  browser.
 - The tool runs only on your computer. The page lives at `http://127.0.0.1:8765`, an address only your own computer
   can reach. Each time the tool's server starts, it creates a new secret that the page has to send with every change,
   so another website you have open can't change anything.
-- It never sees your Spotify password. You log in on Spotify's own page (the tool needs no password or secret key for
+- It never sees your Spotify password. You log in on Spotify's own page (the tool needs no secret key for
   this), and Spotify lets the tool reach only your Liked Songs or your playlists.
 - It talks only to TikTok and Spotify (see below), and the code is open, so you can read what it does.
 
