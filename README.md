@@ -13,6 +13,12 @@ suggestion and decide. Nothing goes into your Liked Songs or a playlist until yo
 
 Everything happens on a page in your browser. The page comes from the tool on your own computer, not from a website.
 
+![The start page: where your songs go, your TikTok export, then choosing songs](docs/images/start.png)
+
+<img src="docs/images/review.png" alt="The review page on a computer: the TikTok clip next to the Spotify suggestion, with Skip and Add" width="72%"> <img src="docs/images/review-phone.png" alt="The same review page on a phone" width="24%">
+
+The screenshots use made-up demo data.
+
 ## Before you start: the risks
 
 To find out which song a sound is, the tool opens the public page of each sound on tiktok.com in a browser

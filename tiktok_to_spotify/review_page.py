@@ -1197,7 +1197,7 @@ body.start .main{padding-bottom:40px}
 .scard .num{width:36px;height:36px;font-size:15px}
 .stt{flex:1 1 140px;min-width:0}
 .stt b{display:block;font-size:17px;line-height:22px}
-.stt span{display:block;font-size:14px;line-height:20px;color:var(--text2);overflow-wrap:anywhere}
+.stt>span{display:block;font-size:14px;line-height:20px;color:var(--text2);overflow-wrap:anywhere}
 .acts{display:flex;flex-wrap:wrap;gap:8px}
 a.btn-s{display:inline-flex;align-items:center;gap:8px;color:var(--text)}
 .btn-s svg{width:16px;height:16px}

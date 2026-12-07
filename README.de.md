@@ -16,6 +16,12 @@ erst etwas, wenn du die Liste gesehen und zugestimmt hast.
 Alles läuft auf einer Seite in deinem Browser. Die Seite kommt vom Tool auf deinem eigenen Rechner, nicht von einer
 Website.
 
+![Die Startseite: wohin die Songs kommen, dein TikTok-Export, dann die Auswahl](docs/images/start.png)
+
+<img src="docs/images/review.png" alt="Die Auswahlseite am Computer: der TikTok-Clip neben dem Vorschlag von Spotify, mit Überspringen und Hinzufügen" width="72%"> <img src="docs/images/review-phone.png" alt="Dieselbe Auswahlseite am Handy" width="24%">
+
+Die Screenshots zeigen die englische Oberfläche mit erfundenen Beispieldaten. Die Seite gibt es auch auf Deutsch.
+
 ## Vorher wissen: die Risiken
 
 Um herauszufinden, welcher Song hinter einem Sound steckt, öffnet das Tool die öffentliche Seite jedes Sounds auf
