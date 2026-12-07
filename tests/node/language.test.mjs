@@ -63,10 +63,10 @@ async function expectLanguage(page, lang) {
   assert.equal(await text(page, "h1"), t("page.title", {}, lang));
   assert.equal(await text(page, "article.card .reason"), t("reason.official_both_differ", REASON, lang));
   assert.equal(await text(page, "button.spotify-load span:last-child"), t("page.spotify_play", {}, lang));
-  assert.equal(await text(page, "article.card .actions button[data-action=add]"), t("page.btn_add", {}, lang));
+  assert.equal(await text(page, "article.card .actions button[data-action=add] [data-i18n]"), t("page.btn_add", {}, lang));
   assert.equal(await text(page, ".row button"), t("page.btn_not_this", {}, lang));
   assert.equal(await text(page, "p.muted"), t("page.intro", { count: 3 }, lang));
-  assert.equal(await page.getAttribute("article.card input", "placeholder"), t("page.paste_placeholder", {}, lang));
+  assert.equal(await page.getAttribute("article.card .paste input", "placeholder"), t("page.paste_placeholder", {}, lang));
   assert.equal(await page.getAttribute(".volume", "aria-label"), t("page.volume_group", {}, lang));
   assert.equal(await text(page, "label[for=volume]"), t("page.volume_label", {}, lang));
   assert.equal(await text(page, "footer span"), t("page.footer_intro", {}, lang));
@@ -117,17 +117,27 @@ test("texts the script writes later (status, undo, row button) follow the switch
     await page.click("article.card button[data-action=add]");
     await page.waitForFunction(() => document.getElementById("decided").textContent === "1");
     const status = "article.card .status";
-    assert.equal(await text(page, status), `${t("page.status_will_add", { id: SID }, "de")} ${t("page.undo", {}, "de")}`);
+    // the pill has no Undo of its own while the Undo button below would undo this very sound
+    assert.equal(await text(page, status), t("page.status_will_add", {}, "de"));
+    const total = Number(await page.getAttribute("#progress", "data-total"));
+    assert.equal(await text(page, "#progress .count"), t("page.progress", { n: 1, total }, "de"));
     await page.click(`${SWITCH}[data-lang="en"]`);
-    assert.equal(await text(page, status), `${t("page.status_will_add", { id: SID }, "en")} ${t("page.undo", {}, "en")}`);
+    assert.equal(await text(page, status), t("page.status_will_add", {}, "en"));
+    assert.equal(await text(page, "#progress .count"), t("page.progress", { n: 1, total }, "en"));
     assert.equal(await text(page, "#decided"), "1");
-    // exact row: "Not this one" -> skipped -> "Add after all", in the language of the moment
+    // exact row (its own list, reached from the tile): "Leave out" -> skipped -> "Add back", in the language of the moment
+    await page.click('[data-tile="exact"]');
     await page.click(".row button");
     await page.waitForFunction((label) => document.querySelector(".row button").textContent === label, t("page.btn_add_after_all", {}, "en"));
+    // now the Undo button would undo the exact row, so the sound's pill gets its own Undo, in the language of the moment
+    assert.equal(await text(page, status), `${t("page.status_will_add", {}, "en")} · ${t("page.undo", {}, "en")}`);
     await page.click(`${SWITCH}[data-lang="de"]`);
     assert.equal(await text(page, ".row button"), t("page.btn_add_after_all", {}, "de"));
-    // pasting something that is no Spotify link: the error text switches too
-    await page.fill("article.card input", "nonsense");
+    assert.equal(await text(page, status), `${t("page.status_will_add", {}, "de")} · ${t("page.undo", {}, "de")}`);
+    // pasting something that is no Spotify link: the error text switches too (back to the sound, "Other song…" opens the field)
+    await page.click('[data-group-link="recognized"]');
+    await page.click("article.card.current .actions button[data-other]");
+    await page.fill("article.card .paste input", "nonsense");
     await page.click("article.card button[data-action=paste]");
     assert.equal(await text(page, status), t("page.status_not_track_link", {}, "de"));
     await page.click(`${SWITCH}[data-lang="en"]`);

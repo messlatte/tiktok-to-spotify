@@ -59,7 +59,11 @@ test("volume for all, one song at a time, Spotify only on click, hint on 429", a
     const embedRequests = [];
     await ctx.route("**/*", (r) => r.abort());  // no network; the routes below take precedence
     await ctx.route("http://tts.test/", (r) => r.fulfill({ contentType: "text/html; charset=utf-8", body: html }));
-    await ctx.route("http://tts.test/api/**", (r) => r.fulfill({ contentType: "application/json", body: "{}" }));
+    await ctx.route("http://tts.test/api/**", (r) => {  // like review_server: a saved decision comes back as its entry
+      const b = r.request().method() === "POST" ? JSON.parse(r.request().postData()) : null;
+      const entry = b && { action: b.action, ...(b.spotify_id ? { spotify_id: b.spotify_id } : {}) };
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(b ? { ok: true, entry } : {}) });
+    });
     await ctx.route("http://tts.test/audio/*", (r) => r.fulfill({ contentType: "audio/wav", body: wav }));
     await ctx.route("https://open.spotify.com/embed/**", (r) => {
       embedRequests.push(r.request().url());
@@ -104,8 +108,11 @@ test("volume for all, one song at a time, Spotify only on click, hint on 429", a
     await waitFor(async () => (await paused()).every(Boolean), "A TikTok sound kept playing when a Spotify player started");
     assert.equal(await page.locator(`${card(0)} button.spotify-load`).count(), 0, "The load button is still there");
 
-    // Spotify 2 by click -> Spotify 1 gets pause
-    await page.click(`${card(1)} button.spotify-load`);
+    // Spotify 2 by click -> Spotify 1 gets pause. Only one sound is on screen at a time, so the other cards are
+    // clicked in the DOM: this checks the players themselves, not that moving to another sound stops them
+    // (that is tests/node/review_flow.test.mjs).
+    const domClick = (selector) => page.$eval(selector, (b) => b.click());
+    await domClick(`${card(1)} button.spotify-load`);
     await waitFor(async () => (await commands(SID[0])).includes("pause"), "Spotify player 1 got no pause when 2 started");
     assert.ok(!(await commands(SID[1])).includes("pause"), "The Spotify player that just started was stopped itself");
 
@@ -115,17 +122,18 @@ test("volume for all, one song at a time, Spotify only on click, hint on 429", a
     assert.equal((await paused())[2], false);
 
     // Pasted link (card 2): the player shows the new song but does not start by itself
-    await page.fill(`${card(1)} input`, `https://open.spotify.com/track/${SID_NEW}`);
-    await page.click(`${card(1)} button[data-action="paste"]`);
+    await page.$eval(`${card(1)} .paste input`, (i, v) => { i.value = v; }, `https://open.spotify.com/track/${SID_NEW}`);
+    await domClick(`${card(1)} button[data-action="paste"]`);
     await waitFor(async () => (await commands(SID_NEW)).includes("load_complete_ack"), "The pasted song was not loaded");
     await page.waitForTimeout(300);
     assert.ok(!(await commands(SID_NEW)).includes("play"), "The pasted song started by itself");
 
     // Spotify answers 429 (card 3): after the wait the hint appears, on the others it does not
-    await page.click(`${card(2)} button.spotify-load`);
+    await domClick(`${card(2)} button.spotify-load`);
     await waitFor(async () => (await page.locator(`${card(2)} .spotify-hint`).count()) === 1,
       "No hint although Spotify did not answer", 140);
     assert.match(await page.textContent(`${card(2)} .spotify-hint`), /is not answering right now/);
+    assert.equal(await page.$eval(`${card(2)} iframe`, (f) => f.hidden), true, "The raw error page of the player still shows above the hint");
     assert.equal(await page.locator(".spotify-hint").count(), 1, "Hint also on players that did answer");
     assert.equal(embedRequests.length, 4, `Unexpected number of Spotify requests: ${embedRequests.length}`);
   } finally {

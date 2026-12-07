@@ -2,7 +2,7 @@
   "tiktok_missing": "No data from TikTok: the lookup for this sound returned nothing.",
   "not_fetched": "No data from TikTok: the metadata has not been fetched yet.",
   "no_original_flag": "The TikTok data doesn't say whether this is an official sound or one uploaded by a user.",
-  "upload_no_song": "Uploaded by a TikTok user without a song name (“original sound”). TikTok knows no song for it; only listening helps.",
+  "upload_no_song": "Uploaded by a TikTok user without a song name (“original sound”). TikTok doesn't link a song to this sound. Listen to decide.",
   "upload_mapped": "Uploaded by a TikTok user, often an edit or a sped-up version. TikTok links it to this Spotify song; only you can hear whether it is the same version.",
   "official_no_mapping": "TikTok doesn't link this official sound to a Spotify song. Search for it on Spotify yourself.",
   "spotify_data_missing": "The Spotify data for the candidate could not be loaded, so title and artists cannot be compared.",

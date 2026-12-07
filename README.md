@@ -68,10 +68,10 @@ has. When it's done, the review page opens in your browser.
 
 ### 2. Decide on the review page
 
-The page runs on your computer only (`http://127.0.0.1:8765`). Exact matches are at the top and go in unless you
-press "Not this one". Below them, the sounds you decide on are sorted into groups, with the likely matches first.
-Play the TikTok clip, click "Play Spotify preview" next to it, then choose Add or Skip. If you know the right song,
-paste its Spotify link. Each choice is saved right away, so you can close the page and come back later with
+The page runs on your computer only (`http://127.0.0.1:8765`). Exact matches go in unless you press "Leave out" under
+"Exact matches". The sounds you decide on are sorted into groups, with the likely matches first, and come one at a time.
+Play the TikTok clip, click "Play Spotify preview" next to it, then choose Add or Skip (keys A and S; Z undoes the
+last choice). If you know the right song, paste its Spotify link under "Other song…". Each choice is saved right away, so you can close the page and come back later with
 `./tiktok-to-spotify review`. You can also double-click "Open review page.cmd" (Windows) or
 "Open review page.command" (macOS).
 

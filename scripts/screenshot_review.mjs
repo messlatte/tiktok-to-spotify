@@ -76,7 +76,8 @@ try {
       // Spotify players load only on a click; only two, because ~600 at once get answered with 429 (observed 2026-12-06).
       const loadButtons = await page.locator("button.spotify-load").count();
       const embedsBeforeClick = embedFrames().length;
-      for (const button of (await page.locator("button.spotify-load").all()).slice(0, 2)) await button.click();
+      // the page shows one sound at a time, so the second button is clicked in the DOM (it is not on screen)
+      for (const button of (await page.locator("button.spotify-load").all()).slice(0, 2)) await button.dispatchEvent("click");
       await page.waitForTimeout(3000);
       for (const f of embedFrames()) await f.locator("text=Save on Spotify").first().waitFor({ timeout: 8000 }).catch(() => {});
       await page.evaluate(() => window.scrollTo(0, 0));
@@ -144,17 +145,17 @@ try {
     if (report.rowButtons) {
       const row = page.locator(".row[data-id]").first();
       expected[await idOf(row)] = "skip";
-      await rowButtons.first().click();
+      await rowButtons.first().dispatchEvent("click");
     }
     const addCard = withCandidate.nth(0);
     const skipCard = withCandidate.nth(1);
-    if (await addCard.count()) { expected[await idOf(addCard)] = "add"; await addCard.locator('button[data-action="add"]').click(); }
-    if (await skipCard.count()) { expected[await idOf(skipCard)] = "skip"; await skipCard.locator('button[data-action="skip"]').click(); }
+    if (await addCard.count()) { expected[await idOf(addCard)] = "add"; await addCard.locator('button[data-action="add"]').dispatchEvent("click"); }
+    if (await skipCard.count()) { expected[await idOf(skipCard)] = "skip"; await skipCard.locator('button[data-action="skip"]').dispatchEvent("click"); }
     const pasteCard = withoutCandidate.first();
     if (await pasteCard.count()) {
       expected[await idOf(pasteCard)] = "add";
-      await pasteCard.locator("input").fill("https://open.spotify.com/track/5pQnTr8LxZ2vWcY4mKd9Ha?si=abc");
-      await pasteCard.locator('button[data-action="paste"]').click();
+      await pasteCard.locator(".paste input").evaluate((el) => { el.value = "https://open.spotify.com/track/5pQnTr8LxZ2vWcY4mKd9Ha?si=abc"; });
+      await pasteCard.locator('button[data-action="paste"]').dispatchEvent("click");
     }
     await page.waitForTimeout(1500);
 

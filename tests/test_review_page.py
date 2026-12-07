@@ -37,6 +37,11 @@ def _card_ids(h, section_start, section_end):
     return re.findall(r'<article class="card" data-id="([^"]+)"', part)
 
 
+def _rendered(h):
+    """The page without <script> and <style>: what the server renders as text (not the embedded catalogs)."""
+    return re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", h, flags=re.S)
+
+
 class PageTest(unittest.TestCase):
     def setUp(self):
         i18n.set_language("en")
@@ -54,19 +59,21 @@ class PageTest(unittest.TestCase):
             {"music_id": "4", "category": "unavailable", "reason": reason("tiktok_missing"), "tiktok": None, "candidate": None},
         ]
         h = page.build_page(classification)
-        self.assertIn("Will be added automatically (exact match)", h)
+        shown = _rendered(h)  # not the embedded catalogs: those hold every text anyway
+        self.assertIn(">Will be added automatically</small>", shown)
+        self.assertIn(">Exact matches</span>", shown)
         self.assertIn(f'class="spotify-load" data-sid="{SID}"', h)  # player only on click (429 at ~600 at once)
         self.assertIn(f'href="https://open.spotify.com/track/{SID}"', h)
         self.assertNotIn("<iframe", h)
         self.assertIn('src="/audio/2.mp3"', h)
-        self.assertIn("Paste another Spotify link", h)
+        self.assertIn("Paste a Spotify link", h)
         self.assertIn("prefers-color-scheme:dark", h)
         self.assertNotIn("Reason <script>", h)  # escaped, in the text and in the params attribute
         self.assertNotIn("<script>alert", h)
         self.assertIn("T &lt;b&gt;", h)
         self.assertIn('href="https://open.spotify.com/search/x"', h)
         self.assertIn('<html lang="en">', h)
-        self.assertRegex(h, r'<article class="card" data-id="2" data-candidate="' + SID + '">')
+        self.assertRegex(h, r'<article class="card" data-id="2" data-candidate="' + SID + '"[^>]*>')
 
     def test_user_data_never_becomes_markup(self):
         evil = '"><img src=x onerror=alert(1)>'
@@ -100,8 +107,10 @@ class PageTest(unittest.TestCase):
         h = page.build_page([{"music_id": "1", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False),
                               "candidate": _c(SID)}], lang="de")
         self.assertIn('<html lang="de">', h)
-        self.assertIn("Wird automatisch hinzugefügt (exakter Treffer)", h)
-        self.assertIn("Doch nicht", h)
+        shown = _rendered(h)
+        self.assertIn(">Werden automatisch hinzugefügt</small>", shown)
+        self.assertIn(">Exakte Treffer</span>", shown)
+        self.assertIn(">Weglassen</button>", shown)
         self.assertIn('data-lang="de" aria-pressed="true"', h)
 
     def test_language_switch_and_hooks(self):
@@ -134,14 +143,14 @@ class SortingTest(unittest.TestCase):
              "comparison": {"title_equal": True, "shared_artists": False}},
         ]
         h = page.build_page(classification, added={S["G"]})
-        self.assertEqual(_card_ids(h, 'data-i18n="page.decide_title"', 'data-i18n="page.no_song_title"'),
+        self.assertEqual(_card_ids(h, 'data-view="queue"', 'data-view="done"'),
                          ["b", "d", "e", "a", "c", "f", "g"])
-        for heading in ("Very likely the same", "Uploaded by the artist", "Same title, version open",
-                        "TikTok recognizes the song, version open", "Probably another version", "No suggestion",
+        for heading in ("Very likely the same", "Uploaded by the artist", "Same title, version unclear",
+                        "TikTok recognizes the song, version unclear", "Probably another version", "No suggestion",
                         "Spotify song already in the playlist"):
-            self.assertIn(heading, h)
+            self.assertIn(heading, _rendered(h))
         # 7 cards, one is already done
-        self.assertRegex(h, r'<b id="decided">0</b> <span data-i18n="page.chip_of"[^>]*>of 6</span>')
+        self.assertRegex(h, r'<b id="decided">0</b> of 6 decided')
 
     def test_same_suggestion_stands_together_with_a_note(self):
         K1, K2 = "1" * 22, "2" * 22
@@ -151,19 +160,19 @@ class SortingTest(unittest.TestCase):
             {"music_id": "p3", "category": "check", "reason": reason(), "tiktok": _tt(), "candidate": _c(K1)},
         ]
         h = page.build_page(classification)
-        self.assertEqual(_card_ids(h, 'data-i18n="page.decide_title"', 'data-i18n="page.no_song_title"'), ["p1", "p3", "p2"])
+        self.assertEqual(_card_ids(h, 'data-view="queue"', 'data-view="done"'), ["p1", "p3", "p2"])
         self.assertEqual(h.count("The same Spotify suggestion appears for 2 sounds"), 2)
 
     def test_exact_already_added_without_not_this_one(self):
         classification = [{"music_id": "1", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False), "candidate": _c(SID)}]
         h = page.build_page(classification, added={SID})
-        self.assertIn("Added to Spotify (exact match)", h)
+        self.assertIn(">In your playlist</small>", _rendered(h))
         self.assertIn("In the playlist", h)
         self.assertRegex(h, r'<details class="group"><summary[^>]*>Show all 1</summary>')  # collapsed, decisions first
         self.assertNotIn('data-action="skip" data-i18n="page.btn_not_this"', h)
         h2 = page.build_page(classification)
-        self.assertIn("Will be added automatically (exact match)", h2)
-        self.assertIn('data-action="skip" data-i18n="page.btn_not_this">Not this one', h2)
+        self.assertIn(">Will be added automatically</small>", _rendered(h2))
+        self.assertIn('data-action="skip" data-i18n="page.btn_not_this">Leave out', h2)
 
     def test_without_song_info_with_title_first(self):
         classification = [
@@ -172,7 +181,104 @@ class SortingTest(unittest.TestCase):
             {"music_id": "u3", "category": "unknown", "reason": reason("upload_no_song"), "tiktok": _tt("Rainy bus stop"), "candidate": None},
         ]
         h = page.build_page(classification)
-        self.assertEqual(_card_ids(h, 'data-i18n="page.no_song_title"', 'data-i18n="page.unavailable_title"'), ["u3", "u1", "u2"])
+        self.assertEqual(_card_ids(h, 'data-view="nosong"', 'data-view="unavailable"'), ["u3", "u1", "u2"])
+
+
+class OneAtATimeStructureTest(unittest.TestCase):
+    """Design B (2026-12-07): the page holds every sound; the client shows one "Your call" sound at a time and the
+    other sections as lists. Here the server side: views, order, positions, empty states. Behaviour in the browser:
+    tests/node/review_flow.test.mjs."""
+
+    def setUp(self):
+        i18n.set_language("en")
+        self.addCleanup(i18n.set_language, None)
+
+    def test_cards_carry_group_and_position_in_group_order(self):
+        K = {c: c * 22 for c in "ABC"}
+        classification = [
+            {"music_id": "r1", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c(K["A"])},
+            {"music_id": "s1", "category": "check", "reason": reason(), "tiktok": _tt("Song", "b", False), "candidate": _c(K["B"]),
+             "comparison": {"title_equal": True}},
+            {"music_id": "r2", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c(K["C"])},
+        ]
+        h = page.build_page(classification)
+        found = re.findall(r'<article class="card" data-id="([^"]+)" data-candidate="[^"]*" data-group="([^"]+)" data-pos="(\d+)"', h)
+        self.assertEqual(found, [("s1", "same", "1"), ("r1", "recognized", "1"), ("r2", "recognized", "2")])
+        # a group with no sounds is not offered in the sidebar
+        links = re.findall(r'data-group-link="([^"]+)"', h)
+        self.assertEqual(links, ["same", "recognized"])
+        # the four counts are the section links
+        self.assertEqual(re.findall(r'<a class="tile" href="#([a-z]+)"', h), ["exact", "queue", "nosong", "unavailable"])
+
+    def test_lists_stay_lists_and_the_done_state_names_the_next_step(self):
+        classification = [
+            {"music_id": "1", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False), "candidate": _c(SID)},
+            {"music_id": "2", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c("Q" * 22)},
+            {"music_id": "3", "category": "unknown", "reason": reason("upload_no_song"), "tiktok": _tt(), "candidate": None},
+            {"music_id": "4", "category": "unavailable", "reason": reason("tiktok_missing"), "tiktok": None, "candidate": None},
+        ]
+        h = page.build_page(classification)
+        views = re.findall(r'<section class="view[^"]*" data-view="([a-z]+)"', h)
+        self.assertEqual(views, ["exact", "queue", "done", "nosong", "unavailable"])
+        exact = h[h.index('data-view="exact"'):h.index('data-view="queue"')]
+        self.assertIn('<div class="row" data-id="1">', exact)
+        self.assertNotIn("<article", exact)
+        done = h[h.index('data-view="done"'):h.index('data-view="nosong"')]
+        self.assertIn("That was the last sound with a suggestion.", done)
+        self.assertIn(f"Now run</span> <code>{html.escape(i18n.COMMAND)} add</code>", done)
+        nosong = h[h.index('data-view="nosong"'):h.index('data-view="unavailable"')]
+        self.assertIn('<div class="list nosong"><article class="card" data-id="3" data-candidate="">', nosong)
+        self.assertIn('data-action="skip"', nosong)
+        self.assertIn('data-action="paste"', nosong)
+
+    def test_an_empty_classification_still_renders_every_view(self):
+        h = page.build_page([])
+        for view in ("exact", "queue", "done", "nosong", "unavailable"):
+            self.assertIn(f'data-view="{view}"', h)
+        self.assertNotIn('data-group-link="', h)
+        self.assertIn('<b id="decided">0</b>', h)
+        self.assertGreaterEqual(h.count('data-i18n="page.none"'), 4)
+
+    def test_the_counts_add_up(self):
+        """To decide (without the ones already in the playlist) + No song info = the total of the progress bar."""
+        S = {c: c * 22 for c in "ABC"}
+        classification = [
+            {"music_id": "1", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False), "candidate": _c(S["A"])},
+            {"music_id": "2", "category": "exact", "reason": reason(), "tiktok": _tt("Song", "B", False), "candidate": _c(S["C"])},
+            {"music_id": "3", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c(S["B"])},
+            {"music_id": "4", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c(S["A"])},
+            {"music_id": "5", "category": "unknown", "reason": reason("upload_no_song"), "tiktok": _tt(), "candidate": None},
+        ]
+        h = _rendered(page.build_page(classification, added={S["A"]}))
+        tiles = dict(re.findall(r'<a class="tile" href="#([a-z]+)"[^>]*><b>(\d+)</b>', h))
+        self.assertEqual(tiles, {"exact": "2", "queue": "1", "nosong": "1", "unavailable": "0"})
+        self.assertRegex(h, r'<b id="decided">0</b> of 2 decided')
+        self.assertRegex(h, r'<span data-i18n="page\.decide_title">To decide</span><span>1</span>')
+        # one name for the exact list, whether or not all of it is in the playlist yet
+        self.assertRegex(h, r'<a class="tile" href="#exact"[^>]*><b>2</b><span data-i18n="page\.exact_title">Exact matches</span>')
+
+    def test_eyebrows_are_rendered_text(self):
+        h = _rendered(page.build_page([{"music_id": "1", "category": "exact", "reason": reason(),
+                                        "tiktok": _tt("Song", "B", False), "candidate": _c(SID)}]))
+        self.assertIn(">Will be added automatically</small>", h)
+        self.assertIn(">Exact matches</span>", h)
+
+    def test_sounds_already_in_the_playlist_get_no_add_or_skip(self):
+        classification = [{"music_id": "7", "category": "check", "reason": reason("upload_mapped"), "tiktok": _tt(), "candidate": _c(SID)}]
+        h = page.build_page(classification, added={SID})
+        card = h[h.index('<article class="card" data-id="7"'):h.index("</article>", h.index('data-id="7"'))]
+        self.assertIn('data-group="in_playlist"', card)
+        self.assertNotIn('data-action="add"', card)
+        self.assertNotIn('data-action="skip"', card)
+        self.assertIn('data-i18n="page.exact_in_playlist"', card)
+        self.assertIn("data-other", card)
+
+    def test_links_only_https_and_long_group_names_can_wrap(self):
+        classification = [{"music_id": "5", "category": "check", "reason": reason("official_no_mapping"),
+                           "tiktok": _tt("T", "x", False), "candidate": None, "search_url": "javascript:alert(1)"}]
+        h = page.build_page(classification)
+        self.assertNotIn("javascript:", h)
+        self.assertNotIn("text-overflow:ellipsis", page.CSS)  # names wrap instead of being cut off (phone picker)
 
 
 class CatalogKeysTest(unittest.TestCase):

@@ -39,6 +39,12 @@ class BrowserTest(unittest.TestCase):
     def test_language_in_the_browser(self):
         self.run_node("language.test.mjs")
 
+    def test_one_at_a_time_in_the_browser(self):
+        self.run_node("review_flow.test.mjs")
+
+    def test_pasted_song_against_the_real_review_server(self):
+        self.run_node("review_server_flow.test.mjs")
+
 
 if __name__ == "__main__":
     unittest.main()

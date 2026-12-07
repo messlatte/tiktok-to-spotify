@@ -72,11 +72,11 @@ Browser.
 
 ### 2. Auf der Auswahlseite entscheiden
 
-Die Seite läuft nur auf deinem Rechner (`http://127.0.0.1:8765`). Oben stehen die exakten Treffer. Sie werden
-hinzugefügt, solange du nicht auf „Doch nicht“ klickst. Darunter stehen in Gruppen die Sounds, über die du
-entscheidest, die wahrscheinlichen Treffer zuerst. Spiel den TikTok-Ausschnitt ab, klick daneben auf
-„Spotify-Vorschau abspielen“ und wähl dann Hinzufügen oder Überspringen. Kennst du den richtigen Song, füg seinen
-Spotify-Link ein. Jede Entscheidung wird sofort gespeichert. Du kannst die Seite also schließen und später mit
+Die Seite läuft nur auf deinem Rechner (`http://127.0.0.1:8765`). Die exakten Treffer werden hinzugefügt, solange
+du unter „Exakte Treffer“ nicht auf „Weglassen“ klickst. Die übrigen Sounds siehst du einzeln nacheinander, nach
+Gruppen sortiert und die wahrscheinlichen Treffer zuerst. Spiel den TikTok-Ausschnitt ab, klick daneben auf
+„Spotify-Vorschau abspielen“ und wähl dann Hinzufügen oder Überspringen (Tasten A und S, Z nimmt die letzte
+Entscheidung zurück). Kennst du den richtigen Song, füg seinen Spotify-Link unter „Anderer Song …“ ein. Jede Entscheidung wird sofort gespeichert. Du kannst die Seite also schließen und später mit
 `./tiktok-to-spotify review` weitermachen. Du kannst auch „Open review page.cmd“ (Windows) oder
 „Open review page.command“ (macOS) doppelklicken.
 
